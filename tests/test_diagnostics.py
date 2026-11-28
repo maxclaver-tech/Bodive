@@ -22,3 +22,16 @@ class DiagnosticsTests(unittest.TestCase):
     @patch.dict("os.environ", {"PGSSLROOTCERT": "/nonexistent/bodive-ca.crt"})
     def test_missing_certificate(self):
         self.assertEqual(category(OperationalError("SECRET")), "DB_CA_FILE_MISSING")
+
+    def test_cli_reports_category_without_exception_details(self):
+        import contextlib
+        import io
+        from bodive import cli
+
+        output = io.StringIO()
+        with patch.dict("os.environ", {"BODIVE_MODE": "simulation", "PGSSLROOTCERT": ""}), \
+             patch("sys.argv", ["bodive", "report"]), \
+             patch.object(cli, "Memory", side_effect=OperationalError("password authentication failed: SECRET")), \
+             contextlib.redirect_stderr(output):
+            self.assertEqual(cli.main(), 1)
+        self.assertEqual(output.getvalue(), "BODIVE: operation failed (DB_AUTH_FAILED)\n")
