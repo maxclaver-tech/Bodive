@@ -6,6 +6,7 @@ import sys
 
 from . import chapters, creator, director, finance, gumroad, supervisor
 from .connectors import Claude, GitHubResearch, Http, Telegram
+from .diagnostics import category
 from .memory import MANUAL_KINDS, Memory, Refused
 
 
@@ -286,7 +287,7 @@ def main():
         print(f"BODIVE: {exc}", file=sys.stderr)
     except Exception as exc:
         # Driver errors and malformed provider responses can contain secrets or private data.
-        print(f"BODIVE: operation failed ({type(exc).__name__})", file=sys.stderr)
+        print(f"BODIVE: operation failed ({category(exc)})", file=sys.stderr)
     return 1
 
 
