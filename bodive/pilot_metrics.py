@@ -4,6 +4,18 @@ from .memory import Refused
 
 CHANNELS = ("owned", "community", "opt_in")
 COUNTS = ("visits", "checkout_starts", "paid_orders", "refunded_orders")
+MIN_VISITS = 100
+MIN_RETAINED_ORDERS = 3
+
+
+def _review_channel(visits, retained_orders):
+    if retained_orders >= MIN_RETAINED_ORDERS:
+        return "verify_payouts_and_repeat"
+    if visits < MIN_VISITS:
+        return "collect_more_attributed_visits"
+    if not retained_orders:
+        return "review_listing_and_offer"
+    return "continue_tracking_retained_orders"
 
 
 def summarize(rows):
@@ -22,9 +34,11 @@ def summarize(rows):
             raise Refused("Use non-negative integer counts up to one million")
         if not refunded <= paid <= visits or (starts is not None and not paid <= starts <= visits):
             raise Refused("Counts must describe the same attributed visitor cohort")
+        retained_orders = paid - refunded
         channels[channel] = {
             **row,
-            "retained_orders": paid - refunded,
-            "retained_conversion": (paid - refunded) / visits if visits else None,
+            "retained_orders": retained_orders,
+            "retained_conversion": retained_orders / visits if visits else None,
+            "suggested_review": _review_channel(visits, retained_orders),
         }
     return {"status": "operator_supplied", "booked": False, "channels": list(channels.values())}

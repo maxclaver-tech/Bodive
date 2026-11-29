@@ -62,3 +62,15 @@ class CommercialPilotTests(unittest.TestCase):
         row = {"channel": "community", "visits": 0, "checkout_starts": 0,
                "paid_orders": 0, "refunded_orders": 0}
         self.assertIsNone(summarize([row])["channels"][0]["retained_conversion"])
+
+    def test_review_uses_attributed_visits_and_retained_orders(self):
+        for visits, paid, refunded, expected in (
+            (99, 1, 1, "collect_more_attributed_visits"),
+            (100, 1, 1, "review_listing_and_offer"),
+            (100, 1, 0, "continue_tracking_retained_orders"),
+            (50, 4, 1, "verify_payouts_and_repeat"),
+        ):
+            with self.subTest(visits=visits, paid=paid, refunded=refunded):
+                row = {"channel": "owned", "visits": visits, "checkout_starts": None,
+                       "paid_orders": paid, "refunded_orders": refunded}
+                self.assertEqual(summarize([row])["channels"][0]["suggested_review"], expected)
