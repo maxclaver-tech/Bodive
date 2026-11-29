@@ -14,7 +14,7 @@ should have a stable source identifier supported by the checkout provider.
 
 Use `bodive pilot-metrics metrics.json` with aggregated counts for a single dated cohort.
 Supply a channel only when its counts can be established from attribution and verified
-order records. Keep the purchaser details and payment records outside the metrics input.
+order records. Use null for checkout starts when the provider doesn't report it. Keep the purchaser details and payment records outside the metrics input.
 
 ```json
 [

@@ -50,6 +50,9 @@ class CommercialPilotTests(unittest.TestCase):
         report = summarize([row])
         self.assertFalse(report["booked"])
         self.assertEqual(report["channels"][0]["retained_conversion"], 0.1)
+        without_checkout = summarize([{**row, "checkout_starts": None}])
+        self.assertIsNone(without_checkout["channels"][0]["checkout_starts"])
+        self.assertEqual(without_checkout["channels"][0]["retained_conversion"], 0.1)
         for rows in ([row, row], [{**row, "checkout_starts": 2}],
                      [{**row, "paid_orders": True}], [{**row, "email": "extra"}]):
             with self.subTest(rows=rows), self.assertRaises(Refused):

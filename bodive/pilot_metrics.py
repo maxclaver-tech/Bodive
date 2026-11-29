@@ -16,11 +16,11 @@ def summarize(rows):
         channel = row["channel"]
         if channel not in CHANNELS or channel in channels:
             raise Refused("Use each supported channel at most once")
-        values = [row[key] for key in COUNTS]
-        if any(type(value) is not int or not 0 <= value <= 1_000_000 for value in values):
+        visits, starts, paid, refunded = (row[key] for key in COUNTS)
+        known_counts = (visits, paid, refunded) if starts is None else (visits, starts, paid, refunded)
+        if any(type(value) is not int or not 0 <= value <= 1_000_000 for value in known_counts):
             raise Refused("Use non-negative integer counts up to one million")
-        visits, starts, paid, refunded = values
-        if not refunded <= paid <= starts <= visits:
+        if not refunded <= paid <= visits or (starts is not None and not paid <= starts <= visits):
             raise Refused("Counts must describe the same attributed visitor cohort")
         channels[channel] = {
             **row,
