@@ -16,9 +16,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class Http:
-    def request(self, service, url, body=None, headers=None):
+    def request(self, service, url, body=None, headers=None, *, method=None):
         data = body if isinstance(body, bytes) else (None if body is None else json.dumps(body).encode())
-        request = Request(url, data=data, headers={
+        request = Request(url, data=data, method=method, headers={
             "User-Agent": "BODIVE/0.1", "Content-Type": "application/json", **(headers or {}),
         })
         try:
