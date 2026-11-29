@@ -12,6 +12,7 @@ from uuid import uuid4
 BUDGET_CENTS = 10_000
 RESEARCH_LIMITS = {"market": 30, "catalog": 20, "daily": 4}
 MANUAL_KINDS = {"publish", "advertise", "expense"}
+STORE_VISIBILITY = "gumroad_visibility"
 
 
 class Refused(ValueError):
@@ -206,7 +207,7 @@ class Memory:
             "select coalesce(sum(cents),0) as total from ledger where kind='expense'"
         ).fetchone()["total"]
 
-    def claim(self, identifier, kinds):
+    def claim(self, identifier, kinds, *, store_visibility=False):
         with self.transaction() as query:
             self.require_running(query)
             timestamp = now()
@@ -214,7 +215,13 @@ class Memory:
                         identifier, timestamp.isoformat()).fetchone()
             if row is None or row["kind"] not in kinds:
                 raise Refused("Operation lacks a current approval of the required type")
-            if row["kind"] == "publish" and (self.mode == "live" or json.loads(row["payload"]).get("purpose") == "manual_publication_review"):
+            payload = json.loads(row["payload"])
+            is_store_visibility = row["kind"] == "publish" and payload.get("purpose") == STORE_VISIBILITY
+            if store_visibility != is_store_visibility:
+                raise Refused("Use the Gumroad visibility execution command for this approval")
+            if row["kind"] == "publish" and not is_store_visibility and (
+                self.mode == "live" or payload.get("purpose") == "manual_publication_review"
+            ):
                 raise Refused("Use artifact-handoff with the exact reviewed file")
             if row["kind"] == "claude":
                 since = timestamp.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
@@ -227,7 +234,7 @@ class Memory:
             query("update approvals set status='claimed', claimed_at=? where id=?",
                   timestamp.isoformat(), identifier)
             self.audit(query, "operation_claimed", id=identifier)
-            return json.loads(row["payload"])
+            return payload
 
     def check_claim(self, identifier, kinds):
         with self.transaction() as query:
