@@ -3,7 +3,8 @@
 import json
 import re
 
-from .memory import MANUAL_KINDS, Refused, canonical
+from .memory import MANUAL_KINDS, Refused, STORE_VISIBILITY, canonical
+from .store import PRODUCT_ID
 
 ID = r"[0-9a-f]{32}"
 DIGEST = r"[0-9a-f]{64}"
@@ -23,6 +24,11 @@ def notify(memory, telegram, identifier):
                f"ID: {identifier}")
     if scope and len(scope) <= 2000:
         summary += f"\nModelo: {payload['model']} · tokens: {payload.get('max_tokens', 1600)}\n{scope}"
+    if payload.get("purpose") == STORE_VISIBILITY:
+        change = "Activar venta" if payload["published"] else "Pausar venta"
+        summary += f"\nGumroad · {change}\n{payload['product_name']} ({payload['product_id']})"
+        if row["status"] == "approved":
+            summary += f"\nPara ejecutar: /storeapply {identifier}"
     rows = [[button("Revisar contenido", "v", row)]]
     if row["status"] == "pending":
         # Review is always available, and non-Claude proposals may contain long scopes.
@@ -92,6 +98,18 @@ def on_message(memory, telegram, message):
         from .operations import snapshot
         import json as json_module
         telegram.send(json_module.dumps(snapshot(memory), ensure_ascii=False))
+        return
+    if match := re.fullmatch(rf"/store(activate|pause) ({PRODUCT_ID})", text):
+        from .store_agent import StoreAgent
+        action, product_id = match.groups()
+        row = StoreAgent(memory, telegram.http).propose(product_id, action == "activate")
+        notify(memory, telegram, row["id"])
+        return
+    if match := re.fullmatch(rf"/store(apply|verify) ({ID})", text):
+        from .store_agent import StoreAgent
+        action, identifier = match.groups()
+        agent = StoreAgent(memory, telegram.http)
+        telegram.send(agent.execute(identifier) if action == "apply" else agent.verify(identifier))
         return
     if text == "/storereconcile":
         from .store import Store
@@ -441,7 +459,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 
