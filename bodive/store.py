@@ -8,6 +8,15 @@ from .memory import Refused, now
 
 PRODUCT_ID = r"[A-Za-z0-9_=-]{1,120}"
 
+
+def product_price(item):
+    currency = item.get("currency")
+    amount = item.get("price")
+    if (isinstance(currency, str) and re.fullmatch("[A-Za-z]{3}", currency)
+            and type(amount) is int and amount >= 0):
+        return {"minor": amount, "currency": currency.upper()}
+    return None
+
 class Store:
     def __init__(self,http):
         self.http=http
@@ -26,7 +35,7 @@ class Store:
             raise Refused("Gumroad no confirmó la consulta; revisa permisos del token")
         return data
 
-    def products(self):
+    def products(self, *, include_price=False):
         data=self.get("products")
         rows=[]
         for item in data["products"][:20]:
@@ -36,12 +45,16 @@ class Store:
             identifier=item.get("id")
             if not isinstance(name,str) or not isinstance(identifier,str) or not re.fullmatch(r"[A-Za-z0-9_=-]{1,120}",identifier):
                 continue
-            rows.append({"name":" ".join(name.split())[:180],"id":identifier,
-                         "published":item.get("published") if type(item.get("published")) is bool else None})
+            row = {"name":" ".join(name.split())[:180],"id":identifier,
+                   "published":item.get("published") if type(item.get("published")) is bool else None}
+            if include_price:
+                row["price"] = product_price(item)
+            rows.append(row)
         return {"rows":rows,"returned":len(data["products"]),
-                "limited":len(rows)!=len(data["products"]) or bool(data.get("next_page_url"))}
+                "limited":len(rows)!=len(data["products"]) or
+                bool(data.get("next_page_url") or data.get("next_page_key"))}
 
-    def product(self, identifier):
+    def product(self, identifier, *, include_price=False):
         if not isinstance(identifier, str) or not re.fullmatch(PRODUCT_ID, identifier):
             raise Refused("ID de producto de Gumroad inválido")
         data = self.http.request(
@@ -53,8 +66,11 @@ class Store:
                 or product.get("id") != identifier or type(product.get("published")) is not bool
                 or not isinstance(product.get("name"), str)):
             raise Refused("Gumroad no confirmó el estado del producto")
-        return {"id": identifier, "name": " ".join(product["name"].split())[:180],
-                "published": product["published"]}
+        row = {"id": identifier, "name": " ".join(product["name"].split())[:180],
+               "published": product["published"]}
+        if include_price:
+            row["price"] = product_price(product)
+        return row
 
     def set_visibility(self, identifier, published):
         if (not isinstance(identifier, str) or not re.fullmatch(PRODUCT_ID, identifier)
