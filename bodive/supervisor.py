@@ -99,6 +99,25 @@ def on_message(memory, telegram, message):
         import json as json_module
         telegram.send(json_module.dumps(snapshot(memory), ensure_ascii=False))
         return
+    if match := re.fullmatch(r"/storewatch(?: (on|off))?", text):
+        from . import store_watch
+        command = match[1]
+        status = store_watch.setting(memory, command == "on" if command else None)
+        enabled = "activa" if status["enabled"] else "pausada"
+        last = status["last_attempt"] or "sin intentos"
+        outcome = status["outcome"] or "pendiente"
+        telegram.send(f"Vigilancia diaria de Gumroad: {enabled}.\nÚltimo intento: {last}\n"
+                      f"Resultado: {outcome}\n/storewatch on · /storewatch off")
+        return
+    if match := re.fullmatch(rf"/storeinspect ({PRODUCT_ID})", text):
+        from .store import Store
+        from .store_watch import caption
+        if memory.mode != "live":
+            raise Refused("Gumroad requiere modo live")
+        client = Store(telegram.http)
+        memory.store_query_slot()
+        telegram.send(caption(client.product(match[1], include_price=True)))
+        return
     if match := re.fullmatch(rf"/store(activate|pause) ({PRODUCT_ID})", text):
         from .store_agent import StoreAgent
         action, product_id = match.groups()
@@ -459,7 +478,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 
