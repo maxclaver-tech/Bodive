@@ -3,7 +3,7 @@
 import json
 import re
 
-from .memory import MANUAL_KINDS, Refused, STORE_VISIBILITY, canonical
+from .memory import MANUAL_KINDS, Refused, STORE_DASHBOARD, STORE_VISIBILITY, canonical
 from .store import PRODUCT_ID
 
 ID = r"[0-9a-f]{32}"
@@ -29,6 +29,12 @@ def notify(memory, telegram, identifier):
         summary += f"\nGumroad · {change}\n{payload['product_name']} ({payload['product_id']})"
         if row["status"] == "approved":
             summary += f"\nPara ejecutar: /storeapply {identifier}"
+    if payload.get("purpose") == STORE_DASHBOARD:
+        from .store_tasks import summary as store_summary
+        summary = f"BODIVE · Gumroad · {row['status']} · vence {row['expires_at']}\n"
+        summary += store_summary(payload)
+        if row["status"] == "approved":
+            summary += f"\nPara abrir la operación aprobada: /storehandoff {identifier}"
     rows = [[button("Revisar contenido", "v", row)]]
     if row["status"] == "pending":
         # Review is always available, and non-Claude proposals may contain long scopes.
@@ -123,6 +129,28 @@ def on_message(memory, telegram, message):
         action, product_id = match.groups()
         row = StoreAgent(memory, telegram.http).propose(product_id, action == "activate")
         notify(memory, telegram, row["id"])
+        return
+    if match := re.fullmatch(rf"/storeprice ({PRODUCT_ID}) ([0-9]{{1,9}})|"
+                             rf"/storefile ({PRODUCT_ID}) ({DIGEST}) ([A-Za-z0-9][A-Za-z0-9._-]{{0,119}})|"
+                             rf"/storerefund ({PRODUCT_ID})", text):
+        from .store_tasks import StoreTasks
+        price_id, amount, file_id, digest, filename, sale_id = match.groups()
+        tasks = StoreTasks(memory, telegram.http)
+        if price_id:
+            row = tasks.propose("price", price_id, (amount,))
+        elif file_id:
+            row = tasks.propose("file", file_id, (digest, filename))
+        else:
+            row = tasks.propose("refund", sale_id, ())
+        notify(memory, telegram, row["id"])
+        return
+    if match := re.fullmatch(rf"/storehandoff ({ID})", text):
+        from .store_tasks import StoreTasks
+        telegram.send(StoreTasks(memory, telegram.http).handoff(match[1]))
+        return
+    if match := re.fullmatch(rf"/storecheck ({ID})(?: ({DIGEST}))?", text):
+        from .store_tasks import StoreTasks
+        telegram.send(StoreTasks(memory, telegram.http).verify(match[1], match[2]))
         return
     if match := re.fullmatch(rf"/store(apply|verify) ({ID})", text):
         from .store_agent import StoreAgent
@@ -478,7 +506,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 

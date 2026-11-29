@@ -13,6 +13,7 @@ BUDGET_CENTS = 10_000
 RESEARCH_LIMITS = {"market": 30, "catalog": 20, "daily": 4}
 MANUAL_KINDS = {"publish", "advertise", "expense"}
 STORE_VISIBILITY = "gumroad_visibility"
+STORE_DASHBOARD = "gumroad_dashboard"
 
 
 class Refused(ValueError):
@@ -207,7 +208,7 @@ class Memory:
             "select coalesce(sum(cents),0) as total from ledger where kind='expense'"
         ).fetchone()["total"]
 
-    def claim(self, identifier, kinds, *, store_visibility=False):
+    def claim(self, identifier, kinds, *, store_visibility=False, store_dashboard=False):
         with self.transaction() as query:
             self.require_running(query)
             timestamp = now()
@@ -219,7 +220,10 @@ class Memory:
             is_store_visibility = row["kind"] == "publish" and payload.get("purpose") == STORE_VISIBILITY
             if store_visibility != is_store_visibility:
                 raise Refused("Use the Gumroad visibility execution command for this approval")
-            if row["kind"] == "publish" and not is_store_visibility and (
+            is_store_dashboard = row["kind"] == "publish" and payload.get("purpose") == STORE_DASHBOARD
+            if store_dashboard != is_store_dashboard:
+                raise Refused("Usa /storehandoff para esta operación de Gumroad")
+            if row["kind"] == "publish" and not (is_store_visibility or is_store_dashboard) and (
                 self.mode == "live" or payload.get("purpose") == "manual_publication_review"
             ):
                 raise Refused("Use artifact-handoff with the exact reviewed file")
