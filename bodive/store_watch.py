@@ -1,9 +1,12 @@
 """Daily read-only Gumroad catalog monitoring."""
 import json
+import logging
 from datetime import timedelta
 
 from .memory import Refused, now
 from .store import Store
+
+LOGGER = logging.getLogger(__name__)
 
 
 def latest(query, name):
@@ -90,6 +93,7 @@ def run(memory, telegram):
         memory.audit(query, "store_watch_outcome", status=state)
         if snapshot is not None:
             memory.audit(query, "store_watch_snapshot", snapshot=snapshot)
+    LOGGER.info("Gumroad catalog check: %s", state)
     notes = []
     if snapshot is None:
         if state != previous_status:
