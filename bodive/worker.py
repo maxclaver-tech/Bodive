@@ -2,7 +2,7 @@
 import signal
 import threading
 import logging
-from . import supervisor, daily
+from . import supervisor, daily, store_watch
 from .diagnostics import category
 
 
@@ -26,6 +26,7 @@ def serve(memory, telegram):
                 next_check = time.monotonic() + 60
                 with memory.poll_lock() as daily_lock:
                     if daily_lock:
+                        store_watch.run(memory, telegram)
                         daily.run(memory, telegram)
             # Back off if a GitHub poll or another worker is active.
             stop.wait(1 if acquired else 5)
