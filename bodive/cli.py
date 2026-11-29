@@ -60,9 +60,10 @@ def parser():
     resolve.add_argument("identifier")
     resolve.add_argument("outcome", choices=("completed", "failed", "cancelled"))
     commands.add_parser("performance")
+    commands.add_parser("pilot-metrics").add_argument("file")
     commands.add_parser("market-preview").add_argument("file")
     catalog = commands.add_parser("catalog-preview")
-    catalog.add_argument("product", choices=("project_tracker", "habit_tracker"))
+    catalog.add_argument("product", choices=("project_tracker", "habit_tracker", "client_profitability"))
     catalog.add_argument("output")
     commands.add_parser("reconcile-preview").add_argument("file")
     chapter = commands.add_parser("propose-chapter")
@@ -156,6 +157,14 @@ def execute(args, memory, http):
     if command == "performance":
         from .performance import report
         return report(memory)
+    if command == "pilot-metrics":
+        from .pilot_metrics import summarize
+        memory.check_running()
+        with open(args.file, "rb") as stream:
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            raise Refused("Pilot metrics input too large")
+        return summarize(json.loads(raw))
     if command == "market-preview":
         from datetime import date
         from .market_evidence import review

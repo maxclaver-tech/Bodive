@@ -6,8 +6,16 @@ from .memory import Refused
 
 PRODUCTS = {"project_tracker": ("Task", "Owner", "Due date", "Status"),
             "habit_tracker": ("Habit", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")}
+
+
 def generate(memory, product):
     memory.check_running()
+    if product == "client_profitability":
+        from .client_profitability import generate as generate_profitability
+
+        data = generate_profitability()
+        memory.check_running()
+        return data
     if product not in PRODUCTS:
         raise Refused("Unknown catalog product")
     wb = Workbook()
