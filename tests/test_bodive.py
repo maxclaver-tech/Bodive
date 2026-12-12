@@ -17,6 +17,31 @@ class MemoryContract:
     def approve(self, row):
         self.memory.decide(row["id"], row["digest"], True, "telegram:42")
 
+    def test_studio_serial_commit_and_recovery(self):
+        from bodive import research, studio
+        from bodive.memory import now
+        key = director.plan(self.memory, "Practice workbook", 900, 200, 0)
+        research.command(self.memory, f"brief {key} digital low 900 200 500 "
+                         "| Practice | Students | Store | Test learning | Short daily drills")
+        for site in ("one", "two"):
+            research.command(self.memory, f"source {key} need {now().date()} https://{site}.example/help | Practice")
+        director.command(self.memory, "research " + key)
+        r = tasks.claim(self.memory, "research")
+        tasks.update(self.memory, r["id"], r["claim_id"], "done", "Sources evaluated")
+        director.command(self.memory, "studio " + key)
+        j = tasks.claim(self.memory, "studio")
+        args = (self.memory, j["id"], j["claim_id"])
+        studio.prototype(*args)
+        with ThreadPoolExecutor(2) as pool:
+            first, second = pool.map(lambda _: studio.build(*args), range(2))
+        self.assertEqual(first, second)
+        reopened = Memory(self.memory.mode, self.memory.location)
+        self.assertEqual(len(studio.catalog(reopened)), 1)
+        self.assertEqual(tasks.report(reopened)["departments"]["review"]["total"], 1)
+        self.assertEqual(tasks.report(reopened, first["review_id"])["state"], "pending")
+        self.assertTrue(studio.lookup(reopened, first["product_id"], 1, download=True).startswith(b"PK"))
+        self.assertEqual(reopened.report()["committed_cents"], 0)
+
     def test_research_report_and_director_on_shared_memory(self):
         from bodive import research
         from bodive.memory import now

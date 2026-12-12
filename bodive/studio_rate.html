@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Revision impact · BODIVE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f3;color:#123543;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;padding:32px;margin:auto}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{border-bottom:1px solid #becfcb;padding-bottom:16px;color:#156a68;font-size:12px;font-weight:700;letter-spacing:1.6px}
+b{color:#123543;font-size:16px;letter-spacing:3px}h1{font-size:clamp(30px,5vw,47px);letter-spacing:-.04em;margin:28px 0 0;line-height:1.18}
+p{margin:8px 0 24px;color:#476374}.grid{display:grid;grid-template-columns:1.15fr 1fr;border-radius:20px;overflow:hidden;background:white;box-shadow:0 12px 30px #15354a0d}
+form,section{padding:30px}form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}form div{grid-column:1/-1}
+h2{font-size:17px;margin:0}label{font-size:14px;font-weight:600}input{display:block;width:100%;margin-top:5px;padding:10px;font:inherit;font-size:18px;border:1px solid #bbcfce;border-radius:8px;background:#f6faf9;color:#123543;font-variant-numeric:tabular-nums}
+input:focus,button:focus{outline:3px solid #64ccbc;outline-offset:2px}button{border:none;background:none;color:#006962;cursor:pointer;font:inherit;font-weight:650;font-size:14px;text-decoration:underline;padding:4px}
+small{display:block;color:#546c71;font-size:13px}section{background:#123543;color:white;min-width:0}section h2{color:#92e4d3;font-weight:500}
+output,strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}output{display:block;font-weight:650;font-size:clamp(32px,5vw,52px);letter-spacing:-.04em}
+section .row{padding:10px 0;border-bottom:1px solid #42606b;font-size:14px}strong{text-align:right}#advice{color:#a7edde;margin:18px 0 0;font-size:15px}
+details{border-bottom:1px solid #becfcb;padding:18px 0}summary{font-weight:600;cursor:pointer}details p{max-width:74ch;margin-bottom:4px}footer{margin-top:16px}
+@media(max-width:740px){main{padding:18px}.grid{grid-template-columns:1fr}form,section{padding:18px}form{gap:12px}label{font-size:13px}header{font-size:10px}footer{flex-wrap:wrap}}
+</style></head>
+<body><main>
+<header><b>BODIVE</b> CLIENT PROFITABILITY</header>
+<h1>What do revisions cost you?</h1>
+<p>Check one client for one month. Replace the sample figures with your own.</p>
+<div class="grid">
+<form id="inputs" autocomplete="off">
+<div class="row"><h2>Monthly figures</h2><button type="reset">Restore example</button></div>
+<label>Value of work<input type="number" value="600" required></label>
+<label>Direct costs<input type="number" value="60" required></label>
+<label>Billable hours<input type="number" value="10" required></label>
+<label>Admin &amp; calls (h)<input type="number" value="2" required></label>
+<label>Unbilled revisions (h)<input type="number" value="3" required></label>
+<label>Target per hour<input type="number" value="45" required></label>
+<div><small>Use one currency. Enter 0 for unused fields. Count each hour once. Include paid revisions in billable hours.</small></div>
+</form>
+<section aria-live="polite">
+<h2>Contribution per hour</h2>
+<output id="rate"></output>
+<div class="row">Before unbilled revisions<strong id="before"></strong></div>
+<div class="row">Contribution<strong id="net"></strong></div>
+<div class="row">Revision hours at target<strong id="time"></strong></div>
+<div class="row">Gap to target<strong id="gap"></strong></div>
+<p id="advice"></p>
+</section></div>
+<details><summary>How to read these numbers</summary>
+<p>Contribution is the value of the work less direct costs, before overhead and tax. Divide it by all hours to find your effective rate. The comparison holds the value and costs constant and removes unbilled revision time.</p>
+<p>The value of revision hours at your target is a planning estimate. The gap is the extra contribution needed to reach the target across all hours. The two numbers overlap. Do not add them together.</p></details>
+<footer><small>Works offline. Entries are not saved.</small><small>Monthly Client Profitability Tracker</small></footer>
+</main><script>
+const form = document.getElementById('inputs');
+const fields = Array.from(form.querySelectorAll('input'));
+fields.forEach(field=>{field.min=0;field.max=1000000;field.step=0.01});
+function calculate(values){
+ const [value,cost,billed,admin,revisions,target]=values;
+ const base=billed+admin, hours=base+revisions, net=value-cost;
+ if(hours<=0||target<=0)return null;
+ return {net,rate:net/hours,before:base?net/base:null,time:revisions*target,gap:Math.max(0,target*hours-net)};
+}
+function refresh(){
+ const result=fields.every(f=>f.validity.valid)?calculate(fields.map(f=>f.valueAsNumber)):null;
+ for(const id of ['net','rate','before','time','gap']){
+  const n=result?.[id];
+  document.getElementById(id).textContent=n==null?'—':n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ }
+ document.getElementById('advice').textContent=!result?'Check all six numbers. Total hours and the target must be positive. Use up to two decimals.':
+ result.gap>=0.005?'Below target. Check the revision limit and fee before renewing.':'Target met. Keep this month as a baseline for the next review.';
+}
+form.addEventListener('input',refresh);
+form.addEventListener('reset',event=>{
+ event.preventDefault();
+ fields.forEach(field=>{field.value=field.defaultValue});
+ refresh();
+});
+form.addEventListener('submit',e=>e.preventDefault());
+refresh();
+</script></body></html>

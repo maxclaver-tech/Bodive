@@ -1,13 +1,12 @@
 """Commercial research over existing dossiers. Links are references, never HTTP targets."""
 import json
 import re
-from contextlib import nullcontext
 from datetime import date
 from hashlib import sha256
 from urllib.parse import urlsplit
 
 from . import analyst, community, decision, discovery, market
-from .memory import Memory, Refused, canonical, now
+from .memory import BoundMemory, Refused, canonical, now
 
 KINDS = {"need", "intent", "offer", "supplier", "rights", "denied", "risk"}
 HELP = """Research · Usa un dosier de /shortlist o /plan.
@@ -196,19 +195,10 @@ def scan(memory, identifier, http, *, require_brief=True):
     return snapshot
 
 
-class _ReportReader(Memory):
-    """Reuse the existing decision/ledger readers under one consistent transaction."""
-    def __init__(self, query):
-        self._query = query
-
-    def transaction(self):
-        return nullcontext(self._query)
-
-
 def report(memory, identifier):
     with memory.transaction() as query:
         memory.require_running(query)
-        result = _build(_ReportReader(query), identifier, query)
+        result = _build(BoundMemory(query), identifier, query)
         # Stable ID for the same day and evidence, including across worker retries.
         payload = canonical(result)
         key = sha256(payload.encode()).hexdigest()[:32]

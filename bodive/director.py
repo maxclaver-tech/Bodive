@@ -30,6 +30,7 @@ def command(memory, instruction, message_id=None):
     args = fields[1] if len(fields) == 2 else ""
     if action == "help":
         return ("Director · " + ", ".join(tasks.DEPARTMENTS) + "\n"
+                "/director studio DOSIER · /director revise DOSIER · /studio help\n"
                 "/director limits MERCADO CATÁLOGO DIARIO · /director research DOSIER · /research help\n"
                 "/director add ID DEPTO IMPACTO DEPS APROBACIÓN | objetivo | resultado\n"
                 "Impacto 0–9. Dependencias por comas. Usa - para campos opcionales.\n"
@@ -41,6 +42,9 @@ def command(memory, instruction, message_id=None):
             raise Refused("Usa /director limits 30 20 4 o límites inferiores")
         memory.set_research_limits(dict(zip(("market", "catalog", "daily"), map(int, values))))
         return "Límites diarios gratuitos actualizados. Consulta /quota"
+    if action in {"studio", "revise"}:
+        from . import studio
+        return studio.order(memory, args, revise=action == "revise")
     if action == "research":
         from . import research
         result = research.report(memory, args)
@@ -48,7 +52,8 @@ def command(memory, instruction, message_id=None):
             raise Refused("Sin prioridad comercial. Revisa los bloqueos en /research report " + args)
         return tasks.add(memory, "research-" + result["report_id"], "research",
                          "Validar " + result["product"] + " · " + result["model"],
-                         result["priority"], "Contrastar demanda y riesgos del informe " + result["report_id"])
+                         result["priority"], "Contrastar demanda y riesgos del informe " + result["report_id"],
+                         binding={"role": "research", "report_id": result["report_id"]})
     if action == "status" and not args:
         return tasks.report(memory)
     if action == "show" and args:

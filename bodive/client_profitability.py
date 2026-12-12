@@ -61,14 +61,14 @@ def client_sheet(sheet, example=None):
         sheet.cell(total, column).number_format = '#,##0.00;[Red](#,##0.00);0.00'
 
 
-def generate():
+def generate(*, studio=False):
     workbook = Workbook()
     guide = workbook.active
     guide.title = "Start Here"
     guide.column_dimensions["A"].width = 115
     lines = (
         "Monthly Client Profitability Tracker",
-        "Private pilot copy. Keep a separate file for each month and currency.",
+        ("Monthly review. " if studio else "Private pilot copy. ") + "Keep a separate file for each month and currency.",
         "Enter one row per client in Clients. The blue cells are inputs.",
         "Use amounts excluding sales tax. Enter amounts for the same work, including related payments.",
         "Update the file for that work when payments arrive. Use a separate ledger for cash by payment date.",

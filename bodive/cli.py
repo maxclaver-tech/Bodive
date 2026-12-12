@@ -25,6 +25,9 @@ def telegram(http):
 def parser():
     root = argparse.ArgumentParser(prog="bodive")
     commands = root.add_subparsers(dest="command", required=True)
+    studio = commands.add_parser("studio")
+    studio.add_argument("instruction", nargs="+")
+    studio.add_argument("--out")
     commands.add_parser("research").add_argument("instruction", nargs="+")
     commands.add_parser("director").add_argument("instruction", nargs="+")
     plan = commands.add_parser("plan")
@@ -139,6 +142,18 @@ def proposal(args, memory):
 def execute(args, memory, http):
     command = args.command
     live = memory.mode == "live"
+    if command == "studio":
+        from . import studio
+        if live and args.instruction[0] not in {"help", "catalog", "show"}:
+            raise Refused("Gestiona Studio en el chat privado del supervisor")
+        result = studio.command(memory, " ".join(args.instruction))
+        if isinstance(result, bytes):
+            if not args.out:
+                raise Refused("Indica --out para guardar el paquete")
+            with open(args.out, "xb") as file:
+                file.write(result)
+            return {"saved": args.out}
+        return result
     if command == "research":
         from .research import command as research_command
         if live and args.instruction[0] not in {"help", "show", "rank"}:
