@@ -19,7 +19,7 @@ def table_cells(line):
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
-def render(markdown, title):
+def render(markdown, title, *, studio=False):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -53,11 +53,12 @@ def render(markdown, title):
                            textColor=white, spaceAfter=18)
     cover_sub = ParagraphStyle("CoverSub", fontName="Helvetica", fontSize=13, leading=19,
                                textColor=colors.HexColor("#CDE7E5"))
+    imprint = "BODIVE  |  Studio" if studio else "BODIVE  |  Review copy"
     story = [Spacer(1, 44*mm), Paragraph("BODIVE  /  WORKBOOK SERIES", cover_sub),
              Spacer(1, 13*mm), Paragraph(inline(title), cover),
              HRFlowable(width="32%", thickness=3, color=colors.HexColor("#5ED1C4"), hAlign="LEFT"),
              Spacer(1, 10*mm), Paragraph("Practical exercises &amp; reusable tools", cover_sub),
-             Spacer(1, 30*mm), Paragraph("REVIEW EDITION", cover_sub), PageBreak()]
+             Spacer(1, 30*mm), Paragraph("PRACTICAL GUIDE" if studio else "REVIEW EDITION", cover_sub), PageBreak()]
     lines = markdown.splitlines()
     i = 0
     while i < len(lines):
@@ -121,7 +122,7 @@ def render(markdown, title):
         canvas.rect(0,0,9*mm,A4[1],fill=1,stroke=0)
         canvas.setFillColor(colors.HexColor("#CDE7E5"))
         canvas.setFont("Helvetica",9)
-        canvas.drawString(22*mm,15*mm,"BODIVE  |  Review copy")
+        canvas.drawString(22*mm,15*mm,imprint)
         canvas.restoreState()
 
     def footer(canvas, doc):
@@ -130,7 +131,7 @@ def render(markdown, title):
         canvas.line(22*mm,18*mm,188*mm,18*mm)
         canvas.setFont("Helvetica",9)
         canvas.setFillColor(muted)
-        canvas.drawString(22*mm,12*mm,"BODIVE  |  Review copy")
+        canvas.drawString(22*mm,12*mm,imprint)
         canvas.drawRightString(188*mm,12*mm,str(doc.page-1))
         canvas.restoreState()
 

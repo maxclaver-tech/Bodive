@@ -74,7 +74,7 @@ def _view(query, tasks, task, timestamp):
             and status in ELIGIBLE}
 
 
-def add(memory, identifier, department, objective, priority, expected, dependencies=(), approval=None):
+def add(memory, identifier, department, objective, priority, expected, dependencies=(), approval=None, *, binding=None):
     if (not isinstance(identifier, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", identifier)
             or department not in DEPARTMENTS or type(priority) is not int or not 0 <= priority <= 9
             or not isinstance(dependencies, (list, tuple)) or len(dependencies) > 20
@@ -85,6 +85,10 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
     spec = {"id": identifier, "kind": "director", "department": department,
             "objective": _text(objective), "priority": priority, "expected": _text(expected),
             "dependencies": sorted(set(dependencies)), "approval": approval}
+    if binding is not None:
+        spec["binding"] = binding
+    elif identifier.startswith(("studio-", "review-studio-")):
+        raise Refused("Identificador reservado a la fabricación")
     with memory.transaction() as query:
         memory.require_running(query)
         jobs = local_queue._jobs(query)
@@ -187,6 +191,10 @@ def update(memory, identifier, claim_id, action, value):
                 raise Refused("El progreso debe avanzar hasta un máximo de 99")
             task.update(progress=value, lease_until=(current + LEASE).isoformat())
         elif action == "done":
+            if task.get("binding", {}).get("role") == "studio":
+                if not query("select id from events where id=? and name='studio_version'",
+                             "version-" + identifier).fetchone():
+                    raise Refused("Solo el paquete probado permite cerrar la fabricación")
             if status not in {"internal", "done"}:
                 raise Refused("Falta conciliar la operación autorizada")
             task.update(state="completed", progress=100, evidence=_text(value, 500), error=None)

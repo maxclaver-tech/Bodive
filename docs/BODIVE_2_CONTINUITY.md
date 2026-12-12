@@ -2,6 +2,18 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Operar Studio
+
+El piloto termina en la cola de Review. La fase 5 sigue sin iniciar. El paquete privado `BODIVE-Studio-Review-v1.zip` y la base aislada `BODIVE-Studio-piloto.sqlite` conservan la entrega. Para continuar en simulación, usa una copia de la base como `BODIVE_STATE_PATH`, fija `BODIVE_MODE=simulation` y ejecuta `python3.12 -m bodive.cli studio catalog`. Evita reconstruir el piloto o importar la simulación en producción.
+
+1. Comprueba `/research report DOSIER`. Studio exige oportunidad digital, necesidad recurrente, margen estimado positivo, sin bloqueos y generador compatible. Director debe priorizarla con `/director research DOSIER` y la validación debe cerrarse con evidencia. Las referencias aportadas no acreditan intención de pago.
+2. Usa `/director studio DOSIER` y `/director next studio`. La orden hereda prioridad y depende del informe exacto. Una tarea manual de texto libre no habilita la fabricación.
+3. Ejecuta `/studio prototype TAREA TURNO` y después `/studio build TAREA TURNO`. Cada paso comprueba el informe vigente y el turno. Si cambia el informe, incluido un cambio de día UTC, cancela la orden antigua y vuelve a priorizar. El prototipo incluye requisitos, público, recursos, evidencia y ejemplo. Los errores técnicos revierten la transacción. Repara y repite en el turno o registra el fallo con Director.
+4. Consulta `/studio catalog`, `/studio show PRODUCTO VERSIÓN` o `/studio download PRODUCTO VERSIÓN`. En simulación, añade `--out destino.zip` al comando CLI de descarga. En producción, el canal privado del supervisor gestiona las operaciones. El ZIP exterior es interno. `candidate.zip` se verifica con la huella de `manifest.json`. Ninguno está autorizado para publicarse.
+5. Cada versión se conserva íntegra. Una corrección mediante `/director revise DOSIER` exige que Review haya registrado un fallo, que se haya modificado el generador y que el informe siga validado. La revisión genera una versión posterior del mismo producto y vuelve a quedar pendiente de Review.
+
+Implementación en `bodive/studio.py`, `studio_tools.py` y `studio_rate.*`. Eventos `studio_prototype`, `studio_version` y `studio_archive`. Límite de 500 000 bytes por paquete comprimido. La transacción reutiliza el bloqueo del Director en SQLite o Supabase. Si falla la creación de la tarea de Review, no queda una versión huérfana. El gasto nuevo autorizado de Studio es cero.
+
 ## Operar Research
 
 Abre `/research help` en el supervisor privado. Reutiliza un dosier de `/portfolio` o crea uno con `/shortlist`. Con una justificación comercial y un tema concreto también puedes usar `/plan`. Sustituye ID por el dosier. Ejemplo de hipótesis con importes en céntimos EUR para precio, coste unitario total y coste fijo.

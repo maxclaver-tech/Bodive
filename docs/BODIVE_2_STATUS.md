@@ -1,6 +1,14 @@
-# BODIVE 2.0 | Estado de fase 3
+# BODIVE 2.0 | Estado de fase 4
 
-12 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar el Director. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 4 sin iniciar.
+12 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research y Studio. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 5 sin iniciar.
+
+## Studio
+
+Sobre la [PR #39](https://github.com/maxclaver-tech/Bodive/pull/39), Studio añade fabricación individual, especificaciones, prototipos, pruebas, versiones inmutables, catálogo y entrega privada. Reutiliza Excel, Markdown y PDF. Los generadores disponibles son la herramienta de rentabilidad por cliente con calculadora HTML y script CSV, y el cuaderno educativo de práctica en PDF y Markdown. Otros productos requieren implementar y probar su generador. Studio carece de autoridad para emitir un dictamen o publicar.
+
+**Piloto aislado**. Se recuperó el informe digital de la fase 3 con la misma huella y se reprodujo la priorización en SQLite. El catálogo del piloto guarda una versión y una tarea de Review pendiente. El ZIP privado contiene el candidato, la ficha con comprobaciones y la guía de revisión. Para la próxima sesión conserva la copia privada del catálogo y el ZIP. No se cargaron datos de ejemplo en producción ni se modificó la tienda.
+
+**Validación de fase 4**. 127 pruebas con Python 3.12, SQLite y PostgreSQL desechable. Se comprobaron órdenes inválidas, caducidad, cambios de evidencia, reintentos, concurrencia, integridad, correcciones y entrega atómica. El piloto se recalculó en LibreOffice, se inspeccionaron las páginas del PDF y se probó la calculadora sin conexión en Chromium con dos tamaños de pantalla. Se corrigió el recálculo al restaurar el ejemplo. Falta validar en Excel nativo y con usuarios reales. Consultar el commit activo en Render antes de operar por Telegram.
 
 ## Research
 

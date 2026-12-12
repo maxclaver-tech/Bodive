@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -579,4 +579,12 @@ class Memory:
 
     def events(self):
         with self.transaction() as query:
-            return [dict(row) for row in query("select * from events order by created_at desc limit 50")]
+            return [dict(row) for row in query("select * from events where name != 'studio_archive' order by created_at desc limit 50")]
+
+class BoundMemory(Memory):
+    """Reuse the caller's lock and transaction for related local operations only."""
+    def __init__(self, query):
+        self._query = query
+
+    def transaction(self):
+        return nullcontext(self._query)
