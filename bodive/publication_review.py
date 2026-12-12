@@ -50,6 +50,8 @@ def handoff(memory, identifier, dossier_id, filename, data):
                     identifier, timestamp).fetchone()
         if row is None:
             raise Refused("No active publication approval")
+        from .tasks import check_assignment
+        check_assignment(query, identifier, timestamp)
         scope = verify_artifact(json.loads(row["payload"]), dossier_id, filename, data)
         query("update approvals set status='claimed', claimed_at=? where id=?",
               timestamp, identifier)
