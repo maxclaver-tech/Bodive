@@ -216,6 +216,8 @@ class Memory:
                         identifier, timestamp.isoformat()).fetchone()
             if row is None or row["kind"] not in kinds:
                 raise Refused("Operation lacks a current approval of the required type")
+            from .tasks import check_assignment
+            check_assignment(query, identifier, timestamp.isoformat())
             payload = json.loads(row["payload"])
             is_store_visibility = row["kind"] == "publish" and payload.get("purpose") == STORE_VISIBILITY
             if store_visibility != is_store_visibility:

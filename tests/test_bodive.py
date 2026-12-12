@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from bodive import cli, director, finance, supervisor
+from bodive import cli, director, finance, supervisor, tasks
 from bodive.connectors import Claude, GitHubResearch
 from bodive.memory import Memory, Refused
 
@@ -16,6 +16,53 @@ from bodive.memory import Memory, Refused
 class MemoryContract:
     def approve(self, row):
         self.memory.decide(row["id"], row["digest"], True, "telegram:42")
+
+    def test_director_serializes_assignments_and_dependencies(self):
+        def create(_):
+            return tasks.add(self.memory, "r1", "research", "Validate demand", 6, "Evidence")
+
+        with ThreadPoolExecutor(2) as pool:
+            first, second = pool.map(create, range(2))
+        self.assertEqual(first, second)
+        tasks.add(self.memory, "s1", "studio", "Make draft", 9, "Draft", ["r1"])
+        with ThreadPoolExecutor(2) as pool:
+            claims = list(filter(None, pool.map(lambda _: tasks.claim(self.memory), range(2))))
+        self.assertEqual([item["id"] for item in claims], ["r1"])
+        tasks.update(self.memory, "r1", claims[0]["claim_id"], "done", "Evidence A")
+        claim = tasks.claim(self.memory, message_id=12)
+        self.assertEqual(claim["id"], "s1")
+        self.assertEqual(tasks.claim(self.memory, message_id=12), claim)
+        self.assertEqual(tasks.report(self.memory)["departments"]["research"]["completed"], 1)
+
+    def test_director_single_use_expense_and_reconciliation(self):
+        row = self.memory.propose("expense", {"vendor": "example"}, 6000)
+        key = row["id"]
+        tasks.add(self.memory, "f", "finance", "Assess cost", 9, "Receipt", approval=key)
+        self.assertIsNone(tasks.claim(self.memory))
+        self.assertEqual(tasks.report(self.memory, "f")["authorized_cents"], 0)
+        self.approve(row)
+        with self.assertRaises(Refused):
+            self.approve(self.memory.propose("expense", {}, 4001))
+        with self.assertRaises(Refused):
+            self.memory.claim(key, {"expense"})
+        with self.assertRaises(Refused):
+            tasks.add(self.memory, "x", "studio", "Other", 4, "Proof", approval=key)
+        turn = tasks.claim(self.memory)
+        self.assertEqual(turn["authorized_cents"], 6000)
+        self.assertEqual(tasks.report(self.memory)["available_cents"], 4000)
+        self.memory.claim(key, {"expense"})
+        with self.assertRaises(Refused):
+            tasks.update(self.memory, "f", turn["claim_id"], "done", "Premature")
+        tasks.update(self.memory, "f", turn["claim_id"], "fail", "Timeout")
+        tasks.manage(self.memory, "f", "retry")
+        turn = tasks.claim(self.memory)
+        with self.assertRaises(Refused):
+            self.memory.claim(key, {"expense"})
+        with self.assertRaises(Refused):
+            tasks.manage(self.memory, "f", "cancel")
+        self.memory.finish(key, 5000, "test-receipt")
+        tasks.update(self.memory, "f", turn["claim_id"], "done", "test-receipt")
+        self.assertEqual(tasks.report(self.memory)["available_cents"], 5000)
 
     def test_concurrent_budget_and_no_replenishment_from_income(self):
         rows = [self.memory.propose("expense", {"vendor": str(i)}, 6000) for i in range(2)]
