@@ -32,6 +32,9 @@ def run(memory, telegram):
                  "Señales públicas nuevas respecto al último informe; no ventas verificadas.",
                  f"Categorías sin fuente disponible: {unavailable}."]
         for n,row,fresh in candidates:
+            repeated = [name for name, urls in row.get("potential_problems", {}).items() if len(urls) >= 2]
+            if repeated:
+                lines.append("Problemas por comprobar · " + ", ".join(repeated))
             lines.append(f"{row['product']} · {len(fresh)} enlaces nuevos en la muestra\n"
                          f"{fresh[0]['title']}\n{fresh[0]['url']}\n/shortlist {identifier} {n}")
         if not candidates:

@@ -100,6 +100,11 @@ def on_message(memory, telegram, message):
         memory.stop(actor)
         telegram.send("BODIVE stopped. Pending and approved operations were cancelled.")
         return
+    if text == "/research" or text.startswith("/research "):
+        from . import research
+        result = research.command(memory, text[9:].strip(), telegram.http)
+        telegram.send(research.format_response(result))
+        return
     if text == "/director" or text.startswith("/director "):
         from . import director
         result = director.command(memory, text[9:].strip(), message.get("message_id"))
@@ -232,9 +237,7 @@ def on_message(memory, telegram, message):
         if text == "/discover":
             if memory.mode != "live":
                 raise Refused("La búsqueda externa requiere modo live")
-            telegram.send("Investigando cuatro categorías. No se realizará ninguna inversión.")
-            snapshot = discovery.discover(memory, telegram.http)
-            identifier = memory.record_discovery(snapshot)
+            identifier, snapshot = discovery.manual(memory, telegram.http)
         else:
             detail = memory.get_discovery()
             if detail is None:
@@ -268,14 +271,15 @@ def on_message(memory, telegram, message):
         from .competition import catalog, summarize
         action, identifier, source, topic = match.groups()
         dossier = memory.load(identifier)
-        if action == "competitors":
+        from .discovery import recent
+        topic = topic or dossier["evidence"]["topic"]
+        snapshot = memory.latest_competition(identifier, source)
+        if action == "competitors" and not recent(snapshot, topic):
             if memory.mode != "live":
                 raise Refused("La búsqueda externa requiere modo live")
             memory.research_slot("catalog")
-            snapshot = catalog(telegram.http, topic or dossier["evidence"]["topic"], source)
+            snapshot = catalog(telegram.http, topic, source)
             memory.record_competition(identifier,snapshot)
-        else:
-            snapshot = memory.latest_competition(identifier,source)
         if snapshot is None:
             telegram.send("Sin precios guardados. Usa /competitors DOSIER books o etsy.")
             return
@@ -295,16 +299,12 @@ def on_message(memory, telegram, message):
             telegram.send(f"{row['title']}\n{row['price_cents']/100:.2f} EUR\n{row['url']}")
         return
     if match := re.fullmatch(rf"/(scan|signals) ({ID})", text):
-        from .community import search
+        from .research import scan
         action, identifier = match.groups()
-        dossier = memory.load(identifier)
         if action == "scan":
-            if memory.mode != "live":
-                raise Refused("La búsqueda externa requiere modo live")
-            memory.research_slot()
-            snapshot = search(telegram.http, dossier["evidence"]["topic"])
-            memory.record_community(identifier, snapshot)
+            snapshot = scan(memory, identifier, telegram.http, require_brief=False)
         else:
+            memory.load(identifier)
             snapshot = memory.latest_community(identifier)
         if snapshot is None:
             telegram.send("Sin búsqueda guardada. Usa /scan DOSIER.")
@@ -511,7 +511,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 

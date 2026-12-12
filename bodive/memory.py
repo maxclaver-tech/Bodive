@@ -118,12 +118,28 @@ class Memory:
             counts[kind] += 1
         return counts
 
+    def _research_limits(self, query):
+        row = query("select detail from events where name='research_limits' "
+                    "order by created_at desc,id desc limit 1").fetchone()
+        return json.loads(row["detail"])["limits"] if row else RESEARCH_LIMITS
+
+    def set_research_limits(self, limits):
+        if (not isinstance(limits, dict) or set(limits) != set(RESEARCH_LIMITS)
+                or any(type(n) is not int or not 0 <= n <= RESEARCH_LIMITS[k]
+                       for k, n in limits.items())):
+            raise Refused("Máximos diarios de consultas gratuitas 30, 20 y 4")
+        with self.transaction() as query:
+            self.require_running(query)
+            if self._research_limits(query) != limits:
+                self.audit(query, "research_limits", limits=limits)
+
     def research_status(self):
         with self.transaction() as query:
             counts = self._research_counts(query)
-            return {kind: {"used":counts[kind], "limit":limit,
-                           "remaining":max(0,limit-counts[kind])}
-                    for kind,limit in RESEARCH_LIMITS.items()}
+            limits = self._research_limits(query)
+            return {kind: {"used": counts[kind], "limit": limit,
+                           "remaining": max(0, limit-counts[kind])}
+                    for kind, limit in limits.items()}
 
     def research_slot(self, category="market", count=1):
         if category not in RESEARCH_LIMITS or type(count) is not int or not 1<=count<=4:
@@ -131,8 +147,9 @@ class Memory:
         with self.transaction() as query:
             self.require_running(query)
             counts = self._research_counts(query)
-            if counts[category]+count > RESEARCH_LIMITS[category]:
-                raise Refused(f"Cuota diaria UTC agotada: {category} ({counts[category]}/{RESEARCH_LIMITS[category]}). /quota")
+            limit = self._research_limits(query)[category]
+            if counts[category] + count > limit:
+                raise Refused(f"Cuota diaria UTC agotada: {category} ({counts[category]}/{limit}). /quota")
             for _ in range(count):
                 self.audit(query, "research_started", category=category)
 
@@ -284,6 +301,8 @@ class Memory:
             cutoff = (now()-timedelta(hours=24)).isoformat()
             if query("select id from events where name='daily_discovery_started' and created_at>? "
                      "limit 1", cutoff).fetchone():
+                return False
+            if not self._research_limits(query)["daily"]:
                 return False
             # Reserve the attempt before network I/O; no retry after a crash.
             self.audit(query, "daily_discovery_started")
