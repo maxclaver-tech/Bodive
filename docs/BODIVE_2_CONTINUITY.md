@@ -2,6 +2,25 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Operar Research
+
+Abre `/research help` en el supervisor privado. Reutiliza un dosier de `/portfolio` o crea uno con `/shortlist`. Con una justificación comercial y un tema concreto también puedes usar `/plan`. Sustituye ID por el dosier. Ejemplo de hipótesis con importes en céntimos EUR para precio, coste unitario total y coste fijo.
+
+```text
+/research brief ID digital low 1000 300 1500 | Horas sin facturar | Autónomos | Tienda | Evaluar la plantilla propia | Comparar revisiones
+/research report ID
+/research rank
+/director research ID
+```
+
+- Elige `digital` o `resale` y dificultad `low`, `medium` o `high`. Una hipótesis distinta requiere otro dosier. `/research scan ID` exige justificación, toma hasta diez conversaciones de Hacker News y genera el informe. Para precios reutiliza `/competitors ID books` o Etsy solo con aplicación autorizada. Los libros son comparables indirectos. Respeta las condiciones de cada fuente.
+- Registra hasta 50 referencias con `/research source ID need AAAA-MM-DD URL | nota`. Usa `need` o `intent` para el problema o intención explícita con fecha de publicación, `risk` para riesgos y `supplier`, `rights` o `denied` para proveedor, derechos o restricciones con fecha de comprobación. Direcciones HTTPS públicas sin parámetros ni datos personales. El motor conserva las URL sin visitarlas.
+- Para un precio anunciado usa `/research source ID offer AAAA-MM-DD URL EUR 1200 unknown | nombre de oferta`. Conserva la divisa o el símbolo $ si falta el código. Marca `covers`, `lacks` o `unknown` según la cobertura documentada de la ventaja. Dos sitios con carencia y problema recurrente solo sugieren un hueco. Una restricción de reventa bloquea el caso. Incluso con proveedor y derechos del mismo dominio se exige verificación manual.
+- Las necesidades cuentan hasta 365 días y otras referencias hasta 30. Una prohibición no caduca automáticamente. Compara dos tramos de 90 días solo si ambos contienen al menos dos referencias. La tendencia describe la muestra. La prioridad suma hasta tres enlaces distintos, dos puntos por intención, uno por diversidad de sitios, uno por precio, uno por posible hueco y otro por margen positivo. La dificultad alta resta uno. Solo indicios indirectos permiten como máximo P1. Sin señales, con margen no positivo o sin derechos suficientes se asigna P0. La confianza llega como máximo a media.
+- `report` recalcula sin red y guarda una versión por día y contenido. `show INFORME` recupera el histórico. `rank` lista los informes vigentes del día UTC. Regenera tras cambiar evidencias o al cambiar el día. `/director research ID` recalcula y encola la validación si supera P0. Identifica el informe en el resultado esperado. No concede permisos comerciales.
+- `/director limits 30 20 4` fija los máximos gratuitos de mercado, catálogo y exploración diaria. Admite valores menores, incluido cero, sin reiniciar consumos. Consulta `/quota`. Las muestras equivalentes recientes se reutilizan durante 24 horas. La exploración diaria sigue siendo opcional y rota los temas si se reduce su cuota. El presupuesto, los permisos y los límites de IA permanecen independientes.
+- Código en `bodive/research.py` y eventos `research_brief`, `research_source`, `research_report` y `research_limits`. En simulación usa `python3.12 -m bodive.cli research "report ID"`. En modo live la CLI de Research permite ayuda, histórico y clasificación.
+
 ## Operar el Director
 
 En el chat privado del supervisor, usa `/director help` o `/director status`. El resumen muestra las tareas activas, el presupuesto contable y las métricas por departamento. Para ensayar, usa `python3.12 -m bodive.cli director "status"` en simulación con un SQLite temporal. En modo live la CLI solo admite `status` y `show ID`.

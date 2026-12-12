@@ -38,3 +38,24 @@ def search(http, topic):
                      "published_at":datetime.fromtimestamp(ts,UTC).isoformat()})
     return {"source":"Hacker News / Algolia","query":topic,"collected_at":now().isoformat(),
             "observations":rows,"interpretation":"Interés de una comunidad tecnológica; relevancia y demanda de pago no verificadas."}
+
+
+def problems(rows):
+    """Question titles suggest problems to check, never willingness to pay."""
+    groups = {}
+    patterns = {
+        "payment": r"invoice|unpaid|late payment|billing|getting paid",
+        "scope": r"revision|scope creep|retainer|extra work",
+        "margin": r"profit|hourly rate|underpric|pricing|margin",
+        "time": r"time track|track.*hours|timesheet|non.billable",
+        "planning": r"project plan|onboard|budget|interview",
+    }
+    for row in rows:
+        title = row.get("title", "").casefold()
+        if title.startswith("show hn") or not re.search(
+                r"ask hn|\?|struggl|frustrat|how (?:to|do)|looking for|need help", title):
+            continue
+        for label, pattern in patterns.items():
+            if re.search(pattern, title):
+                groups.setdefault(label, set()).add(row["url"])
+    return {key: sorted(urls) for key, urls in groups.items()}

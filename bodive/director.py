@@ -3,9 +3,13 @@ from . import analyst, commercial, creator, researcher
 
 def plan(memory, topic, price, unit_cost, fixed_cost, research_source=None):
     memory.check_running()
-    if research_source:
-        memory.research_slot()
-    evidence = researcher.research(topic, research_source)
+    evidence = None
+    if research_source and memory.mode == "live":
+        evidence = researcher.cached(memory, topic)
+    if evidence is None:
+        if research_source:
+            memory.research_slot()
+        evidence = researcher.research(topic, research_source)
     analysis = analyst.analyze(evidence, price, unit_cost, fixed_cost)
     topic = evidence["topic"]
     return memory.save({
@@ -26,10 +30,25 @@ def command(memory, instruction, message_id=None):
     args = fields[1] if len(fields) == 2 else ""
     if action == "help":
         return ("Director · " + ", ".join(tasks.DEPARTMENTS) + "\n"
+                "/director limits MERCADO CATÁLOGO DIARIO · /director research DOSIER · /research help\n"
                 "/director add ID DEPTO IMPACTO DEPS APROBACIÓN | objetivo | resultado\n"
                 "Impacto 0–9. Dependencias por comas. Usa - para campos opcionales.\n"
                 "/director status · show ID · next [DEPTO] · retry ID · cancel ID\n"
                 "/director progress ID TURNO 50 · done ID TURNO evidencia · fail ID TURNO motivo")
+    if action == "limits":
+        values = args.split()
+        if len(values) != 3 or any(not v.isascii() or not v.isdigit() or len(v) > 2 for v in values):
+            raise Refused("Usa /director limits 30 20 4 o límites inferiores")
+        memory.set_research_limits(dict(zip(("market", "catalog", "daily"), map(int, values))))
+        return "Límites diarios gratuitos actualizados. Consulta /quota"
+    if action == "research":
+        from . import research
+        result = research.report(memory, args)
+        if not result["priority"]:
+            raise Refused("Sin prioridad comercial. Revisa los bloqueos en /research report " + args)
+        return tasks.add(memory, "research-" + result["report_id"], "research",
+                         "Validar " + result["product"] + " · " + result["model"],
+                         result["priority"], "Contrastar demanda y riesgos del informe " + result["report_id"])
     if action == "status" and not args:
         return tasks.report(memory)
     if action == "show" and args:

@@ -17,6 +17,25 @@ class MemoryContract:
     def approve(self, row):
         self.memory.decide(row["id"], row["digest"], True, "telegram:42")
 
+    def test_research_report_and_director_on_shared_memory(self):
+        from bodive import research
+        from bodive.memory import now
+        key = director.plan(self.memory, "Hourly costs", 1500, 400, 0)
+        research.command(self.memory, f"brief {key} digital low 900 200 500 "
+                         "| Costs | Freelancers | Store | Compare margin | Faster checks")
+        research.command(self.memory, f"source {key} need {now().date()} https://a.example/help | Hours")
+        with ThreadPoolExecutor(2) as pool:
+            reports = list(pool.map(lambda _: research.report(self.memory, key), range(2)))
+        self.assertEqual(*reports)
+        self.assertEqual(research.show(self.memory, reports[0]["report_id"]), reports[0])
+        self.assertEqual(sum(r["name"] == "research_report" for r in self.memory.events()), 1)
+        self.assertEqual(research.rank(self.memory)[0]["priority"], 2)
+        task = director.command(self.memory, "research " + key)
+        self.assertEqual(task["priority"], 2)
+        director.command(self.memory, "limits 0 0 0")
+        with self.assertRaises(Refused):
+            self.memory.research_slot()
+
     def test_director_serializes_assignments_and_dependencies(self):
         def create(_):
             return tasks.add(self.memory, "r1", "research", "Validate demand", 6, "Evidence")
@@ -230,6 +249,32 @@ class PostgresTests(MemoryContract, unittest.TestCase):
                         connect_local(*args, **kwargs, options="-c role=bodive_runner"))
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def test_live_research_cache_and_justification(self):
+        from bodive import research
+        http = Mock()
+        http.request.return_value = {"items": [], "incomplete_results": False}
+        key = director.plan(self.memory, "Hourly costs", 1000, 200, 0, GitHubResearch(http))
+        director.plan(self.memory, "hourly costs", 1200, 300, 0, GitHubResearch(http))
+        http.request.assert_called_once()
+        with self.assertRaises(Refused):
+            research.command(self.memory, "scan " + key, http)
+        http.request.assert_called_once()
+        research.command(self.memory, f"brief {key} digital low 900 200 500 "
+                         "| Costs | Freelancers | Store | Compare margin | Faster checks")
+        http.request.return_value = {"hits": []}
+        first = research.command(self.memory, "scan " + key, http)
+        self.assertEqual(research.command(self.memory, "scan " + key, http), first)
+        self.assertEqual(http.request.call_count, 2)
+        telegram = Mock(operator=42)
+        telegram.http.request.return_value = {"results": []}
+        message = {"text": "/competitors " + key + " books", "chat": {"type": "private", "id": 42},
+                   "from": {"id": 42, "is_bot": False}}
+        for _ in range(2):
+            supervisor.on_message(self.memory, telegram, message)
+        telegram.http.request.assert_called_once()
+        counts = self.memory.research_status()
+        self.assertEqual((counts["market"]["used"], counts["catalog"]["used"]), (2, 1))
 
     def test_live_rejects_local_decision(self):
         row = self.memory.propose("publish", {}, 0)
