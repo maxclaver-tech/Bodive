@@ -25,6 +25,7 @@ def telegram(http):
 def parser():
     root = argparse.ArgumentParser(prog="bodive")
     commands = root.add_subparsers(dest="command", required=True)
+    commands.add_parser("audit").add_argument("instruction", nargs="+")
     studio = commands.add_parser("studio")
     studio.add_argument("instruction", nargs="+")
     studio.add_argument("--out")
@@ -142,6 +143,9 @@ def proposal(args, memory):
 def execute(args, memory, http):
     command = args.command
     live = memory.mode == "live"
+    if command == "audit":
+        from . import review
+        return review.command(memory, " ".join(args.instruction))
     if command == "studio":
         from . import studio
         if live and args.instruction[0] not in {"help", "catalog", "show"}:

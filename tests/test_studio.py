@@ -115,7 +115,10 @@ class StudioTests(unittest.TestCase):
             with self.assertRaises(Refused):
                 director.command(self.db, command + " " + self.key)
         review = tasks.claim(self.db, "review")
-        tasks.update(self.db, review["id"], review["claim_id"], "fail", "Guide missing detail")
+        from bodive import review as audit
+        audit.record(self.db, review["id"], "defect", "ref-guide01", "Guide missing detail")
+        first = audit.run(self.db, review["id"], review["claim_id"])
+        self.assertTrue(first["request_correction"])
         with self.assertRaises(Refused):
             studio.order(self.db, self.key, revise=True)
         with patch("bodive.studio._fingerprint", return_value="b"*64), patch.object(
