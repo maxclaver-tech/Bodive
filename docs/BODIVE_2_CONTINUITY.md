@@ -2,6 +2,10 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Operar Gumroad
+
+Empieza por `/shop` en el supervisor privado. Reutiliza la última lectura, comprueba fechas y cobertura y separa los contadores de la tienda de los cobros de Finance. Usa [operación y límites](gumroad.md) para resolver incidencias. Mantén la ficha anterior a Studio separada de su piloto rechazado. No atribuyas a ese piloto ventas, visitas o derechos de otra versión. Contrasta los datos de la primera venta real con [Finance](reconciliation.md). Ningún seguimiento concede autorización para cambiar la tienda.
+
 ## Operar Finance
 
 1. Empieza por `/finance report`, `/director finance` o `/budget`. El resumen separa caja, reservas aprobadas y operaciones tomadas pendientes de conciliación. El límite acumulado de 100 EUR descuenta gastos y ambas reservas. Las ventas nunca lo amplían. Comprueba `/pending` para costes sin liquidar y `/finance pending` para ventas brutas aún sin cobrar, separadas por moneda. Sin facturas no se liberan reservas ni se supone coste cero.

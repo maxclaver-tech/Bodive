@@ -5,13 +5,9 @@ from datetime import timedelta
 
 from .memory import Refused, now
 from .store import Store
+from .store_sync import catalog, issues, latest, read, sync_sales
 
 LOGGER = logging.getLogger(__name__)
-
-
-def latest(query, name):
-    return query("select created_at, detail from events where name=? "
-                 "order by created_at desc limit 1", name).fetchone()
 
 
 def setting(memory, enabled=None):
@@ -28,16 +24,17 @@ def setting(memory, enabled=None):
                 "outcome": json.loads(outcome["detail"])["status"] if outcome else None}
 
 
-def claim(memory):
+def claim(memory, *, manual=False):
     with memory.transaction() as query:
         if query("select stopped from control where id=1").fetchone()["stopped"]:
             return False
         configured = latest(query, "store_watch_setting")
         if configured and not json.loads(configured["detail"])["enabled"]:
             return False
-        last = latest(query, "store_watch_started")
-        if last and last["created_at"] > (now() - timedelta(hours=24)).isoformat():
+        last = latest(query, "store_sync_attempt")
+        if last and last["created_at"] > (now() - timedelta(hours=1 if manual else 24)).isoformat():
             return False
+        memory.audit(query, "store_sync_attempt")
         memory.audit(query, "store_watch_started")
         return True
 
@@ -60,6 +57,9 @@ def changes(before, after):
         if previous is None:
             notes.append("Detectado: " + caption(product))
             continue
+        for field in ("files", "sales_count", "sales_usd_cents"):
+            if field in previous and product.get(field) != previous[field]:
+                notes.append(f"{product['name']} · cambio en {field}. Consulta /shop.")
         if product["name"] != previous["name"]:
             notes.append(f"Nombre: {previous['name']} → {product['name']} ({identifier})")
         if product["published"] is not None and product["published"] != previous["published"]:
@@ -73,13 +73,12 @@ def changes(before, after):
     return notes
 
 
-def run(memory, telegram):
-    if memory.mode != "live" or not claim(memory):
+def run(memory, telegram, *, manual=False):
+    if memory.mode != "live" or not claim(memory, manual=manual):
         return False
     try:
         client = Store(telegram.http)
-        memory.store_query_slot()
-        snapshot = client.products(include_price=True)
+        snapshot = catalog(memory, client)
     except Refused:
         snapshot = None
         # Never send the exception text, which can contain provider details.
@@ -87,11 +86,13 @@ def run(memory, telegram):
     else:
         state = "muestra_parcial" if snapshot["limited"] else "correcto"
     with memory.transaction() as query:
+        memory.require_running(query)
         outcome = latest(query, "store_watch_outcome")
         previous_status = json.loads(outcome["detail"])["status"] if outcome else None
         prior = latest(query, "store_watch_snapshot")
         memory.audit(query, "store_watch_outcome", status=state)
-        if snapshot is not None:
+        previous = json.loads(prior["detail"])["snapshot"] if prior else None
+        if snapshot is not None and snapshot != previous:
             memory.audit(query, "store_watch_snapshot", snapshot=snapshot)
     LOGGER.info("Gumroad catalog check: %s", state)
     notes = []
@@ -101,11 +102,19 @@ def run(memory, telegram):
     elif prior is None:
         notes.append(f"Catálogo inicial: {len(snapshot['rows'])} productos revisados.")
     else:
-        notes.extend(changes(json.loads(prior["detail"])["snapshot"], snapshot))
+        notes.extend(changes(previous, snapshot))
         if previous_status == "sin_acceso_o_consulta_fallida":
             notes.insert(0, "Se ha recuperado el acceso al catálogo.")
     if state == "muestra_parcial" and state != previous_status:
         notes.append("La lectura es parcial. Las ausencias requieren comprobar el panel.")
+    if snapshot is not None:
+        known = issues(previous) if previous else []
+        notes.extend(note for note in issues(snapshot) if note not in known)
+        notes.extend(sync_sales(memory, client))
+    else:
+        with memory.transaction() as query:
+            status = read(query, "store_sales_sync")
+            memory.audit(query, "store_sales_sync", **dict(status, state="not_attempted"))
     if notes:
         memory.check_running()
         telegram.send("BODIVE · Vigilancia Gumroad\n" + "\n".join(notes))

@@ -242,6 +242,9 @@ class Memory:
             is_store_dashboard = row["kind"] == "publish" and payload.get("purpose") == STORE_DASHBOARD
             if store_dashboard != is_store_dashboard:
                 raise Refused("Usa /storehandoff para esta operación de Gumroad")
+            if is_store_dashboard and payload["operation"] in ("file", "draft"):
+                from .review import check_handoff
+                check_handoff(query, {"sha256": payload["sha256"], "dossier_id": payload.get("dossier_id")})
             if row["kind"] == "publish" and not (is_store_visibility or is_store_dashboard) and (
                 self.mode == "live" or payload.get("purpose") == "manual_publication_review"
             ):
@@ -538,13 +541,16 @@ class Memory:
             return {"topic": dossier["evidence"]["topic"], "cost_cents":costs,
                     "reserved_cents":held, "completed_chapters":sorted(completed)}
 
-    def finish(self, identifier, cents, reference, actor=None, *, manual_cost=False):
+    def finish(self, identifier, cents, reference, actor=None, *, manual_cost=False, dashboard_checked=False):
         with self.transaction() as query:
             row = query("select * from approvals where id=? and status='claimed'", identifier).fetchone()
             if row is None or type(cents) is not int or not 0 <= cents <= row["max_cents"]:
                 raise Refused("Unknown claim or cost exceeds approved amount")
             if row["kind"] == "publish" and not reference.startswith(("https://", "void:")):
                 raise Refused("Use the published URL or a void reference after confirming no publication")
+            if (row["kind"] == "publish" and json.loads(row["payload"]).get("purpose") == STORE_DASHBOARD
+                    and not dashboard_checked and not reference.startswith("void:")):
+                raise Refused("Usa /storecheck para comprobar la operación de panel")
             if manual_cost:
                 from .settlements import operator
                 operator(self, actor or "")

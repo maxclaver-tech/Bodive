@@ -4,7 +4,7 @@ import re
 from hashlib import sha256
 
 from .memory import BoundMemory, Refused, canonical, now
-from .store import PRODUCT_ID, Store, product_price
+from .store import PRODUCT_ID, Store, product_price, sale_state
 from . import tasks
 
 
@@ -44,11 +44,8 @@ def _platform(memory, sale, http, refunded=False):
     memory.store_query_slot()
     item = client.sale(sale)
     price = product_price(item)
-    tests = [item[k] for k in ("test", "is_test") if k in item]
-    if (not price or not 1 <= price["minor"] <= 100_000_000 or not tests
-            or any(t is not False for t in tests) or item.get("refunded") is not refunded
-            or any(item.get(k) is not False for k in ("disputed", "chargebacked"))
-            or item.get("partially_refunded", False) is not False):
+    if (not price or not 1 <= price["minor"] <= 100_000_000
+            or sale_state(item) != ("refunded" if refunded else "sale")):
         raise Refused("Venta incierta, de prueba, disputada o con devolución incompatible")
     return dict(currency=price["currency"], amount_minor=price["minor"],
                 platform_product=_token(item.get("product_id")))
