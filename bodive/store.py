@@ -35,6 +35,18 @@ class Store:
             raise Refused("Gumroad no confirmó la consulta; revisa permisos del token")
         return data
 
+    def sale(self, identifier):
+        if not isinstance(identifier, str) or not re.fullmatch(PRODUCT_ID, identifier):
+            raise Refused("ID de venta inválido")
+        raw = self.http.request(
+            "Gumroad", f"https://api.gumroad.com/v2/sales/{identifier}",
+            headers={"Authorization": "Bearer " + self.token},
+        )
+        item = raw.get("sale")
+        if raw.get("success") is not True or not isinstance(item, dict) or item.get("id") != identifier:
+            raise Refused("Gumroad no confirmó la venta")
+        return item
+
     def products(self, *, include_price=False):
         data=self.get("products")
         rows=[]

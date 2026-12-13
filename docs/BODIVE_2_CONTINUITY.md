@@ -2,6 +2,16 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Operar Finance
+
+1. Empieza por `/finance report`, `/director finance` o `/budget`. El resumen separa caja, reservas aprobadas y operaciones tomadas pendientes de conciliación. El límite acumulado de 100 EUR descuenta gastos y ambas reservas. Las ventas nunca lo amplían. Comprueba `/pending` para costes sin liquidar y `/finance pending` para ventas brutas aún sin cobrar, separadas por moneda. Sin facturas no se liberan reservas ni se supone coste cero.
+2. Desglose con `/finance product DOSIER`, `/finance department DEPTO` y `/finance inventory`. Los ejes de producto y departamento son vistas alternativas. `shared` agrupa gastos comunes sin reparto arbitrario. El resultado de caja deduce comisiones, otras retenciones, devoluciones y gastos ya pagados una sola vez. Margen en puntos básicos sobre el bruto, indefinido sin ventas. Las compras de existencias afectan a caja al pagarse. Los lotes se valoran al coste restante, redondeado hacia abajo al céntimo. Un descargable reproducible no genera existencias monetarias.
+3. [Conciliar Gumroad](reconciliation.md) con `/finance observe`, `settle` y `refund`. La CLI en producción solo consulta Finance. Las escrituras pasan por el propietario en el supervisor privado. No usar `income` o `/receipt` para cobros reales. Las declaraciones históricas quedan separadas del resultado conciliado.
+4. `/finance propose DOSIER|- DEPTO CATEGORÍA MÁXIMO UNIDADES | concepto y proveedor` crea una propuesta sin gastar. Categorías `manufacturing`, `infrastructure`, `inventory` y `other`. Fabricación y existencias exigen dosier. Unidades positivas solo en inventario. Enlaza la propuesta con Director si procede. Revisa `/notify ID` y exige aprobación, asignación si corresponde, `/claim ID` y `/ready ID` antes de actuar. Con justificante usa `/finance cost ID CÉNTIMOS RECIBO CONFIRMO`. Para consumos documentados usa `/finance use ID_LOTE UNIDADES REFERENCIA CONFIRMO`. Mantén `/reconcile` para IA y `/hosting` para facturas históricas ya incurridas, sin duplicarlas.
+5. `/finance forecast PRECIO UNIDADES COMISIÓN_PB FIJO UNITARIO` calcula un escenario aislado en céntimos EUR. `/finance reinvest DOSIER` limita la propuesta al menor excedente de producto, empresa y presupuesto, descontando reservas. Exige dictamen favorable vigente del último producto de Studio. Al cambiar cobros o devoluciones, actualiza `/audit run TAREA`. Review usa el neto conciliado de esa versión y mantiene las cohortes declaradas aparte. No suma ambas fuentes. Ninguna propuesta autoriza gastos.
+
+El modo `simulation` usa SQLite aislado. Ejemplo sin red con `python3.12 -m bodive.cli finance sample DOSIER - studio producto1 venta1 EUR 1200`. La misma sintaxis de conciliación sirve después en CLI. No importar en producción. La implementación está en `finance.py`, `settlements.py` y `memory.py`, con eventos y libro existentes. Conservar los justificantes originales fuera del chat. En comandos usar identificadores opacos sin datos del cliente.
+
 ## Operar Review
 
 Para continuar el piloto usa una copia de `BODIVE-Review-piloto.sqlite` en simulación. El informe privado `BODIVE-Review-v1.md` resume la decisión. No importar en producción. La versión de Studio conserva su estado histórico de entrega. Consulta el dictamen vigente en Review.

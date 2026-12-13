@@ -135,9 +135,33 @@ class MemoryContract:
         with self.assertRaises(Refused):
             self.memory.finish(winners[0], 6001, "receipt-1")
         self.memory.finish(winners[0], 5500, "receipt-1")
-        self.memory.income(7000, "payout-1")
-        with self.assertRaises(Refused):
-            self.memory.income(7000, "payout-1")
+        with patch.dict(os.environ, GUMROAD_ACCESS_TOKEN="fixture"):
+            key = director.plan(self.memory, "Pilot payout", 7000, 0, 0)
+            actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+            http = Mock()
+            http.request.return_value = {"success": True, "sale": {
+                "id": "test1", "product_id": "p1", "price": 7000, "currency": "EUR",
+                "test": False, "disputed": False, "chargebacked": False, "refunded": False}}
+            if self.memory.mode == "live":
+                with self.assertRaises(Refused):
+                    self.memory.income(7000, "payout-1")
+                finance.command(self.memory, f"observe {key} - studio p1 test1", actor, http)
+            else:
+                finance.command(self.memory, f"sample {key} - studio p1 test1 EUR 7000")
+            self.assertEqual(self.memory.report()["income_cents"], 0)
+            def settle():
+                try:
+                    finance.command(self.memory, "settle test1 7000 0 0 7000 line1 payout-1 CONFIRMO", actor, http)
+                    return True
+                except Refused:
+                    return False
+            with ThreadPoolExecutor(2) as pool:
+                self.assertEqual(sum(pool.map(lambda _: settle(), range(2))), 1)
+            self.assertEqual(self.memory.report()["income_cents"], 7000)
+            data = finance.report(self.memory)
+            self.assertEqual(data["company"]["profit_cents"], 1500)
+            self.assertEqual(data["products"][key]["net_receipts_cents"], 7000)
+            self.assertEqual(data["budget"]["available_cents"], 4500)
         self.assertEqual(self.memory.report()["available_cents"], 4500)
         self.assertEqual(self.memory.report()["profit_cents"], 1500)
 

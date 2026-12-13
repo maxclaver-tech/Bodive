@@ -24,6 +24,9 @@ def notify(memory, telegram, identifier):
                f"ID: {identifier}")
     if scope and len(scope) <= 2000:
         summary += f"\nModelo: {payload['model']} · tokens: {payload.get('max_tokens', 1600)}\n{scope}"
+    if payload.get("purpose") == "finance_cost":
+        summary += (f"\n{payload['department']} · {payload['category']} · {payload['units']} unidades"
+                    f"\nDosier · {payload['dossier_id'] or 'compartido'}\n{payload['instructions']}")
     if payload.get("purpose") == STORE_VISIBILITY:
         change = "Activar venta" if payload["published"] else "Pausar venta"
         summary += f"\nGumroad · {change}\n{payload['product_name']} ({payload['product_id']})"
@@ -99,6 +102,15 @@ def on_message(memory, telegram, message):
     if text == "/stop":
         memory.stop(actor)
         telegram.send("BODIVE stopped. Pending and approved operations were cancelled.")
+        return
+    if text == "/finance" or text.startswith("/finance "):
+        from . import finance
+        instruction = text[8:].strip()
+        operator = actor if memory.mode == "live" else "simulation"
+        result = finance.command(memory, instruction, operator, telegram.http)
+        if isinstance(result, dict) and "company" in result:
+            result = finance.summary(result)
+        telegram.send(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
         return
     if text == "/audit" or text.startswith("/audit "):
         from . import review
@@ -227,12 +239,8 @@ def on_message(memory, telegram, message):
             for k,v in status.items())+"\nClaude: límite independiente de 3 generaciones/día y 20 totales.")
         return
     if text == "/budget":
-        report = memory.report()
-        labels = (("Presupuesto inicial", "budget_cents"), ("Ingresos", "income_cents"),
-                  ("Gastos", "expenses_cents"), ("Beneficio", "profit_cents"),
-                  ("Comprometido", "committed_cents"), ("Disponible", "available_cents"))
-        telegram.send("BODIVE · Presupuesto\n" + "\n".join(
-            f"{label}: {report[key] / 100:.2f} EUR" for label, key in labels))
+        from . import finance
+        telegram.send(finance.summary(finance.report(memory)))
         return
     if match := re.fullmatch(rf"/evidence ({ID}) (competitor|interest|purchase) (\S{{1,350}}) (.{1,300})", text):
         memory.market_observation(*match.groups(), actor)
@@ -351,6 +359,10 @@ def on_message(memory, telegram, message):
         return
     if match := re.fullmatch(rf"/sales ({ID})",text):
         identifier=match[1]
+        if memory.mode == "live":
+            from . import finance
+            telegram.send(json.dumps(finance.command(memory, "product " + identifier), indent=2))
+            return
         r=memory.product_receipts(identifier)
         p=memory.product_report(identifier)
         telegram.send(f"BODIVE · Contabilidad por producto\n{p['topic']}\n"
@@ -460,7 +472,7 @@ def on_message(memory, telegram, message):
                       f"Capítulos completos: {report['completed_chapters']}\n"
                       f"Costes directos registrados: {report['cost_cents']/100:.2f} EUR\n"
                       f"Reservas pendientes: {report['reserved_cents']/100:.2f} EUR\n"
-                      "Ingresos por producto y reparto de costes comunes todavía no disponibles.")
+                      f"Consulta /finance product {match[1]} para ver ingresos y margen directo.")
         return
     if match := re.fullmatch(rf"/pdf ({ID})", text):
         from .pdf_export import from_approval
@@ -526,7 +538,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /receipt DOSIER BRUTO DEDUCCIONES RECIBO CONFIRMO, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /finance help, /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /finance pending, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 

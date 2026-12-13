@@ -470,33 +470,46 @@ class Memory:
             self.audit(query,"store_query_started")
 
     def record_product_receipt(self, identifier, gross, deductions, reference, actor):
-        if self.mode=="live" and not actor.startswith("telegram:"):
-            raise Refused("Live accounting requires Telegram")
+        if self.mode == "live":
+            raise Refused("Recibo sin verificar. Usa /finance observe y /finance settle")
+        with self.transaction() as query:
+            self.require_running(query)
+            self._post_receipt(query, identifier, gross, deductions, reference, actor)
+
+    def _post_receipt(self, query, identifier, gross, deductions, reference, actor):
         if (type(gross) is not int or type(deductions) is not int
                 or not 1<=gross<=100000000 or not 0<=deductions<=gross
                 or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}",reference)):
             raise Refused("Recibo o importes incorrectos")
         reference="sale:"+reference
-        with self.transaction() as query:
-            if query("select id from opportunities where id=?",identifier).fetchone() is None:
-                raise Refused("Unknown dossier")
-            # Net receipts are income, not spending authorizations. Deductions are
-            # already withheld; never count them again as cash expenses.
-            self.ledger_entry(query,reference,"income",gross-deductions,None)
-            self.audit(query,"product_receipt",dossier_id=identifier,reference=reference,
-                       gross=gross,deductions=deductions,net=gross-deductions,actor=actor)
+        if query("select id from opportunities where id=?",identifier).fetchone() is None:
+            raise Refused("Unknown dossier")
+        self.ledger_entry(query,reference,"income",gross-deductions,None)
+        self.audit(query,"product_receipt",dossier_id=identifier,reference=reference,
+                   gross=gross,deductions=deductions,net=gross-deductions,actor=actor)
+
+    def _refunds(self, query, dossier=None):
+        rows = query("select detail from events where name='finance_refund'")
+        return sum(item["cents"] for item in (json.loads(row["detail"]) for row in rows)
+                   if dossier is None or item["dossier_id"] == dossier)
 
     def product_receipts(self, identifier):
         with self.transaction() as query:
             if query("select id from opportunities where id=?",identifier).fetchone() is None:
                 raise Refused("Unknown dossier")
             totals={"gross":0,"deductions":0,"net":0,"receipts":0}
+            live = getattr(self, "mode", None) == "live"
+            if live:
+                verified = {json.loads(r["detail"])["reference"] for r in query(
+                    "select detail from events where name='finance_settled'")}
             for row in query("select detail from events where name='product_receipt'"):
                 item=json.loads(row["detail"])
-                if item["dossier_id"]==identifier:
+                if item["dossier_id"]==identifier and (not live or item["reference"] in verified):
                     for key in ("gross","deductions","net"):
                         totals[key]+=item[key]
                     totals["receipts"]+=1
+            totals["refunds"] = self._refunds(query, identifier)
+            totals["net"] -= totals["refunds"]
             return totals
 
     def product_report(self, identifier):
@@ -525,14 +538,21 @@ class Memory:
             return {"topic": dossier["evidence"]["topic"], "cost_cents":costs,
                     "reserved_cents":held, "completed_chapters":sorted(completed)}
 
-    def finish(self, identifier, cents, reference, actor=None):
+    def finish(self, identifier, cents, reference, actor=None, *, manual_cost=False):
         with self.transaction() as query:
             row = query("select * from approvals where id=? and status='claimed'", identifier).fetchone()
             if row is None or type(cents) is not int or not 0 <= cents <= row["max_cents"]:
                 raise Refused("Unknown claim or cost exceeds approved amount")
             if row["kind"] == "publish" and not reference.startswith(("https://", "void:")):
                 raise Refused("Use the published URL or a void reference after confirming no publication")
-            if actor is not None:
+            if manual_cost:
+                from .settlements import operator
+                operator(self, actor or "")
+                if row["kind"] not in {"expense", "advertise"}:
+                    raise Refused("Solo costes manuales autorizados")
+                if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", reference):
+                    raise Refused("Justificante inválido")
+            elif actor is not None:
                 if self.mode == "live" and not actor.startswith("telegram:"):
                     raise Refused("Live accounting requires Telegram")
                 if row["kind"] != "claude":
@@ -547,12 +567,20 @@ class Memory:
             self.audit(query, "operation_completed", id=identifier, cents=cents, reference=reference, actor=actor or "cli")
 
     def ledger_entry(self, query, reference, kind, cents, identifier):
+        if kind == "expense":
+            # The same invoice cannot be entered through both legacy and typed commands.
+            raw = reference.removeprefix("hosting:").removeprefix("claude:")
+            if query("select 1 from ledger where kind='expense' and reference in (?,?,?)",
+                     raw, "hosting:"+raw, "claude:"+raw).fetchone():
+                raise Refused("Reference already recorded")
         count = query("insert into ledger values (?, ?, ?, ?, ?) on conflict (reference) do nothing",
                       reference, kind, cents, identifier, now().isoformat()).rowcount
         if count != 1:
             raise Refused("Reference already recorded")
 
     def income(self, cents, reference):
+        if self.mode == "live":
+            raise Refused("Los cobros reales requieren conciliación en Finance")
         if type(cents) is not int or cents <= 0:
             raise Refused("Income must be positive")
         with self.transaction() as query:
@@ -560,10 +588,18 @@ class Memory:
             self.audit(query, "income_recorded", reference=reference, cents=cents)
 
     def report(self):
+        if getattr(self, "mode", None) == "live":
+            from .finance import report
+            data = report(self)
+            cash, budget = data["company"], data["budget"]
+            return dict(budget_cents=BUDGET_CENTS, income_cents=cash["net_receipts_cents"],
+                        expenses_cents=cash["expenses_cents"], profit_cents=cash["profit_cents"],
+                        committed_cents=BUDGET_CENTS-budget["available_cents"],
+                        available_cents=budget["available_cents"])
         with self.transaction() as query:
             totals = {row["kind"]: row["total"] for row in query(
                 "select kind, sum(cents) as total from ledger group by kind")}
-            income = totals.get("income", 0)
+            income = totals.get("income", 0) - self._refunds(query)
             expense = totals.get("expense", 0)
             reserved = self.reserved(query, now().isoformat())
             return {"budget_cents": BUDGET_CENTS, "income_cents": income,
