@@ -87,8 +87,8 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
             "dependencies": sorted(set(dependencies)), "approval": approval}
     if binding is not None:
         spec["binding"] = binding
-    elif identifier.startswith(("studio-", "review-studio-", "audit-trading-", "audit-gaming-")):
-        raise Refused("Identificador reservado a Studio o Review")
+    elif identifier.startswith(("trade-", "studio-", "review-studio-", "audit-trading-", "audit-gaming-")):
+        raise Refused("Identificador reservado a Trading, Studio o Review")
     with memory.transaction() as query:
         memory.require_running(query)
         jobs = local_queue._jobs(query)
@@ -191,6 +191,10 @@ def update(memory, identifier, claim_id, action, value):
                 raise Refused("El progreso debe avanzar hasta un máximo de 99")
             task.update(progress=value, lease_until=(current + LEASE).isoformat())
         elif action == "done":
+            if task.get("binding", {}).get("role") == "trading":
+                from .trading import _positions
+                if value != task["binding"]["quote"] or value not in _positions(query):
+                    raise Refused("Solo la entrada simulada permite completar Trading")
             if task.get("binding", {}).get("role") == "review":
                 from .review import _latest
                 result = _latest(query, identifier)

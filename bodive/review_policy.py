@@ -5,7 +5,7 @@ POLICY = 1
 MAX_CORRECTIONS = 2
 WEIGHTS = dict(demand=25, quality=20, profit=20, differentiation=15, marketing=10, ux=10)
 BANDS = ((90, "priority"), (80, "approved"), (65, "improve"), (50, "research"), (0, "rejected"))
-DOMAIN = {"studio": set(), "trading": {"paper_oos", "drawdown", "fees"},
+DOMAIN = {"studio": set(), "trading": {"supplier_identity", "transfer", "liquidity", "fees"},
           "gaming": {"platform", "distribution"}}
 ISSUES = {"critical", "misleading", "risk", "denied", "defect"}
 ATTESTATIONS = {"rights", "economics", "demand", "fit", "claims", "risk_clear",
@@ -45,6 +45,12 @@ def evaluate(domain, report, technical, notes, outcomes, version):
     gaps = report["underserved_hypothesis"]
     missing = DOMAIN[domain] - facts
     blocks = set()
+    margin, scenario = e["margin_cents"], e["scenarios_cents"]["5"]
+    if domain == "trading" and report["model"] == "resale":
+        trade = technical["trading"]
+        blocks.update(trade["blocks"])
+        margin = trade.get("finance", {}).get("net_cents", 0)
+        scenario = trade.get("stress_minus_20_cents", 0)
     if ("rights" not in facts or "denied" in facts or any(s["kind"] == "denied" for s in sources)
             or report["supplier_screen"] in {"restricted", "missing_identity_or_rights"}):
         blocks.add("rights")
@@ -63,7 +69,7 @@ def evaluate(domain, report, technical, notes, outcomes, version):
         blocks.add("defect")
     if not (d["recurring"] and d["sites"] >= 2 and d["intent_reported"] and "demand" in facts):
         blocks.add("demand")
-    if e["margin_cents"] <= 0 or "economics" not in facts:
+    if margin <= 0 or "economics" not in facts:
         blocks.add("profit")
     if any(row["alert"] for row in outcomes):
         blocks.add("postmarket")
@@ -73,7 +79,7 @@ def evaluate(domain, report, technical, notes, outcomes, version):
                         "demand" in facts, d["distinct_links"] >= 3)),
         quality=10 * int(not technical["defects"] and not missing and "critical" not in facts)
                 + 5 * int("fit" in facts) + 5 * int("claims" in facts and not facts & ISSUES),
-        profit=5 * int(e["margin_cents"] > 0) + 5 * int(e["scenarios_cents"]["5"] > 0)
+        profit=5 * int(margin > 0) + 5 * int(scenario > 0)
                + 10 * int("economics" in facts and "postmarket" not in blocks),
         differentiation=5 * sum((any(s["coverage"] != "unknown" for s in offers), gaps,
                                  "advantage" in facts)),

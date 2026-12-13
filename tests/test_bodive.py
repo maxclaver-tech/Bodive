@@ -68,6 +68,34 @@ class MemoryContract:
                 self.assertEqual(store_watch.claim(self.memory), "sales")
             self.assertFalse(store_watch.claim(self.memory))
 
+    def test_resale_atomic_and_isolated(self):
+        from bodive import trading, review
+        from test_trading import fixture, audit
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        _, instruction = fixture(self.memory)
+
+        def attempt(command):
+            try:
+                return trading.command(self.memory, command, actor)
+            except Refused:
+                return None
+
+        with ThreadPoolExecutor(2) as pool:
+            row, duplicate = pool.map(attempt, [instruction]*2)
+            self.assertEqual(row, duplicate)
+            verdict = audit(self.memory, row["review_task"], actor=actor)
+            self.assertTrue(verdict["approved"])
+            self.assertIn(row["id"], review.summary(verdict))
+            director.command(self.memory, "trading "+row["id"])
+            job = tasks.claim(self.memory, "trading")
+            for command in (f"enter {row['id']} {job['claim_id']}", f"sell {row['id']} 1100 9"):
+                self.assertEqual(sum(bool(x) for x in pool.map(attempt, [command]*2)), 1)
+        self.assertEqual(attempt("results")["net_cents"], 310)
+        self.assertEqual(self.memory.report()["committed_cents"], 0)
+        with self.memory.transaction() as q:
+            self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
+            self.assertEqual(q("select count(*) as n from ledger").fetchone()["n"], 0)
+
     def test_marketing_practice_pilot(self):
         from bodive import campaigns, research, review, review_policy, studio
         from bodive.memory import now

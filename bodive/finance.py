@@ -319,3 +319,19 @@ def summary(data):
     lines.extend(f"{d} · {Decimal(row['profit_cents'])/100:.2f}" for d, row in data["departments"].items())
     lines.append("Consulta /finance product DOSIER y /finance department DEPTO")
     return "\n".join(lines)
+
+
+def trade_estimate(price, acquisition, overhead, bps, flat, minimum):
+    """Single-unit scenario in EUR cents. Does not read or mutate real balances."""
+    if any(type(n) is not int or not 0 <= n <= 1_000_000
+           for n in (price, acquisition, overhead, bps, flat, minimum)) or not price or not acquisition:
+        raise Refused("Precio y adquisición deben ser positivos en céntimos EUR")
+    scenario = optimization.scenarios([price], 1, bps, overhead, acquisition)["rows"][0]
+    percentage = price - acquisition - scenario["unit_margin_cents"]
+    commission = max(minimum, percentage + flat)
+    exposure = acquisition + overhead
+    net = price - exposure - commission
+    return dict(currency="EUR", simulated=True, booked=False, authorized_cents=0,
+                acquisition_cents=acquisition, overhead_cents=overhead, sale_cents=price,
+                fee_cents=commission, exposure_cents=exposure, net_cents=net,
+                margin_bps=net*10_000//price, within_ceiling=exposure <= BUDGET_CENTS)
