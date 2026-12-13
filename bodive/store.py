@@ -43,6 +43,9 @@ def metadata(item):
     for key in ("sales_count", "sales_usd_cents"):
         value = item.get(key)
         result[key] = value if type(value) is int and value >= 0 else None
+    public = item.get("short_url")
+    if isinstance(public, str) and re.fullmatch(r"https://[a-z0-9][a-z0-9-]{0,62}\.gumroad\.com/l/[a-zA-Z0-9_-]{1,100}", public):
+        result["destination"] = public
     # Never retain signed URLs, raw file identifiers or arbitrary file fields.
     result["files"] = None
     files = item.get("files")

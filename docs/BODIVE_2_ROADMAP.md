@@ -11,7 +11,8 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 5. BODIVE Review | Auditoría independiente y persistente por versión, vetos obligatorios, decisiones, correcciones limitadas, oportunidades de Trading y Gaming y seguimiento posterior. |
 | 6. BODIVE Finance | Caja conciliada, presupuesto, pagos y cobros pendientes, inventario, márgenes y propuestas sin ejecución. Integración con Director y Review. |
 | 7. Gumroad | Catálogo, alertas, ventas incrementales, contraste con Finance, métricas del panel y cambios supervisados. Validar la primera liquidación solo cuando exista. |
+| 8. BODIVE Marketing | Piloto orgánico supervisado, enlaces UTM, cortes atribuidos, contraste con Finance y análisis por canal y variante. Solo para versiones aprobadas por Review. |
 
-Fases 1 a 7 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Fase 8 sin iniciar.
+Fases 1 a 8 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Piloto real pendiente de una versión elegible. Fase 9 sin iniciar.
 
 El encargo de Dirección sustituyó la prioridad anterior de la fase 2. Siguen pendientes el diagnóstico por etapa de los avisos de sondeo, la medición del respaldo antes de cambiar su frecuencia y la conciliación comercial de visitas, pedidos, devoluciones, cobros y gastos reales.

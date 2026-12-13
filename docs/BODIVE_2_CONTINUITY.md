@@ -2,6 +2,10 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Operar Marketing
+
+Consultar `/marketing eligible` y [el manual de campañas](marketing.md). Sin dictamen vigente solo existe el diseño neutro de `/marketing pilot`. No promover la ficha histórica por estar publicada ni transferir el dictamen del piloto de Studio. Comprobar `/shop` para enlaces anteriores, sin abrirlos. Registrar únicamente cortes acreditados y mantener separados los clics atribuidos, las vistas de la ficha y los cobros de Finance. El supervisor entrega textos al propietario y carece de publicación automática.
+
 ## Operar Gumroad
 
 Empieza por `/shop` en el supervisor privado. Reutiliza la última lectura, comprueba fechas y cobertura y separa los contadores de la tienda de los cobros de Finance. Usa [operación y límites](gumroad.md) para resolver incidencias. Mantén la ficha anterior a Studio separada de su piloto rechazado. No atribuyas a ese piloto ventas, visitas o derechos de otra versión. Contrasta los datos de la primera venta real con [Finance](reconciliation.md). Ningún seguimiento concede autorización para cambiar la tienda.

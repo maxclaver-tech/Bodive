@@ -1,6 +1,12 @@
-# BODIVE 2.0 | Estado de fase 7
+# BODIVE 2.0 | Estado de fase 8
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance y Gumroad. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 8 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad y Marketing. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 9 sin iniciar.
+
+## Marketing
+
+Sobre [PR #44](https://github.com/maxclaver-tech/Bodive/pull/44), [Marketing](marketing.md) reutiliza los eventos, los controles de Review, el catálogo y las liquidaciones de Finance. Se verificó el enlace histórico en Analytics sin abrirlo. Sus métricas privadas quedan separadas de cualquier experimento. Sin dictamen favorable en producción el piloto queda sin asignar. La copia privada de Studio v1, rechazada con 35/100, no pudo iniciar una campaña. La ficha publicada anterior tampoco tiene aprobación independiente.
+
+**Validación**. 182 pruebas locales con SQLite y PostgreSQL desechable. Se comprobó un piloto sintético con aprobación de prueba, la exclusión de productos sin autorización vigente y el registro de cortes y cobros separados. Sin publicaciones, gastos ni contacto externo.
 
 ## Gumroad
 
