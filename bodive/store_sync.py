@@ -48,6 +48,9 @@ def issues(snapshot):
         if label == TRACKER and (row["price"] != dict(minor=1200, currency="USD")
                                  or row["published"] is not True):
             alerts.append(label + " · comprobar publicación y precio de 12 USD")
+        # Legacy snapshots predate file metadata. First observation is a baseline.
+        if "files" not in row:
+            continue
         if row["files"] is None:
             alerts.append(label + " · verificar archivo en el panel")
         elif not row["files"]["count"]:

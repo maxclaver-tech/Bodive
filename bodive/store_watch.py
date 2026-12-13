@@ -31,8 +31,19 @@ def claim(memory, *, manual=False):
         configured = latest(query, "store_watch_setting")
         if configured and not json.loads(configured["detail"])["enabled"]:
             return False
-        last = latest(query, "store_sync_attempt")
-        if last and last["created_at"] > (now() - timedelta(hours=1 if manual else 24)).isoformat():
+        last = query("select name,created_at from events where name in "
+                     "('store_sync_attempt','store_sales_sync','store_sales_retry') "
+                     "order by created_at desc limit 1").fetchone()
+        timestamp = now()
+        if last and last["created_at"] > (timestamp - timedelta(hours=1 if manual else 24)).isoformat():
+            # Once per interrupted cycle, resume only the sales GET after a saved catalog.
+            if (last["name"] == "store_sync_attempt"
+                    and last["created_at"] < (timestamp - timedelta(minutes=2)).isoformat()):
+                outcome = latest(query, "store_watch_outcome")
+                if (outcome and outcome["created_at"] >= last["created_at"]
+                        and json.loads(outcome["detail"])["status"] in ("correcto", "muestra_parcial")):
+                    memory.audit(query, "store_sales_retry")
+                    return "sales"
             return False
         memory.audit(query, "store_sync_attempt")
         memory.audit(query, "store_watch_started")
@@ -74,8 +85,17 @@ def changes(before, after):
 
 
 def run(memory, telegram, *, manual=False):
-    if memory.mode != "live" or not claim(memory, manual=manual):
+    if memory.mode != "live":
         return False
+    work = claim(memory, manual=manual)
+    if not work:
+        return False
+    if work == "sales":
+        notes = sync_sales(memory, Store(telegram.http))
+        if notes:
+            memory.check_running()
+            telegram.send("BODIVE · Vigilancia Gumroad\n" + "\n".join(notes))
+        return True
     try:
         client = Store(telegram.http)
         snapshot = catalog(memory, client)

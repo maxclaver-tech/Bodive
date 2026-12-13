@@ -6,7 +6,7 @@
 
 Sobre [PR #42](https://github.com/maxclaver-tech/Bodive/pull/42), la fase 7 amplía el agente de las PR #35 a #37. Reutiliza el worker, la cuota de tienda, las autorizaciones y los eventos. Sin migraciones. Ver [operación](gumroad.md). El 13 de diciembre se comprobó que [Monthly Client Profitability Tracker](https://maxclav.gumroad.com/l/coheym) figuraba publicado a 12 USD con un XLSX descargable por el vendedor. Se comprobaron fórmulas y ejemplo en LibreOffice. No se probó la entrega posterior al pago. Es una ficha anterior, separada del piloto de Studio. Consultar el informe privado BODIVE-Gumroad-2026-12-13.md para métricas y huella.
 
-**Validación**. 165 pruebas locales con SQLite y PostgreSQL desechable. Incluyen lecturas simuladas de proveedor, reanudación, deduplicación, conciliación, contracargos, control de evidencias y veto de Review. No se ejecutó ninguna operación comercial.
+**Validación**. 167 pruebas locales con SQLite y PostgreSQL desechable. Incluyen lecturas simuladas de proveedor, transición desde instantáneas antiguas, reanudación tras guardar el catálogo, deduplicación, conciliación, contracargos, control de evidencias y veto de Review. No se ejecutó ninguna operación comercial.
 
 ## Finance
 
