@@ -25,6 +25,7 @@ def telegram(http):
 def parser():
     root = argparse.ArgumentParser(prog="bodive")
     commands = root.add_subparsers(dest="command", required=True)
+    commands.add_parser("finance").add_argument("instruction", nargs="+")
     commands.add_parser("audit").add_argument("instruction", nargs="+")
     studio = commands.add_parser("studio")
     studio.add_argument("instruction", nargs="+")
@@ -143,6 +144,8 @@ def proposal(args, memory):
 def execute(args, memory, http):
     command = args.command
     live = memory.mode == "live"
+    if command == "finance":
+        return finance.command(memory, " ".join(args.instruction))
     if command == "audit":
         from . import review
         return review.command(memory, " ".join(args.instruction))
@@ -164,7 +167,7 @@ def execute(args, memory, http):
             raise Refused("Gestiona Research en el chat privado del supervisor")
         return research_command(memory, " ".join(args.instruction))
     if command == "director":
-        if live and args.instruction[0] not in {"status", "show"}:
+        if live and args.instruction[0] not in {"status", "show", "finance"}:
             raise Refused("Gestiona el Director en el chat privado del supervisor")
         return director.command(memory, " ".join(args.instruction))
     if command == "campaign-preview":

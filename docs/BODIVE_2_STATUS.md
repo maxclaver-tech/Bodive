@@ -1,6 +1,12 @@
-# BODIVE 2.0 | Estado de fase 5
+# BODIVE 2.0 | Estado de fase 6
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio y Review. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 6 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review y Finance. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 7 sin iniciar.
+
+## Finance
+
+Sobre [PR #41](https://github.com/maxclaver-tech/Bodive/pull/41), Finance reutiliza el libro, las autorizaciones y los eventos sin migraciones. Centraliza caja, gastos comprometidos, ventas pendientes, deducciones, devoluciones, inventario al coste y márgenes por dosier y departamento. Director consulta el resumen y Review incorpora cobros y devoluciones por versión. Las estimaciones no generan asientos.
+
+**Validación de fase 6**. 153 pruebas con SQLite y PostgreSQL desechable, incluidas concurrencia, presupuesto acumulado, pruebas de proveedor simulado, conciliación, duplicados, inventario y reinversión. Sin transacciones reales. El catálogo aislado de fase 5 conserva un dictamen de 35/100 y una propuesta de reinversión de cero. En producción comprobar reservas con `/pending` y facturas de proveedor antes de interpretar el disponible. El operador contrasta las líneas del extracto y el abono bancario. No hay integración bancaria ni comprobación real del pago durante las pruebas.
 
 ## Review
 
@@ -47,7 +53,7 @@ Python 3.12. La CLI y Telegram comparten módulos de negocio. La simulación usa
 | Operación y finanzas | Telegram privado, aprobaciones con vencimiento, cola, cuotas, auditoría, presupuesto acumulado, recibos EUR, conciliación y parada | Worker y BD comprobados. Aprobaciones, gastos e ingresos no ejercitados externamente en esta fase. |
 | Gumroad | Catálogo, inspección, vigilancia diaria, lecturas de ventas y conciliación preliminar. Visibilidad por API con aprobación explícita. Precio, archivos y reembolsos con entrega al operador y comprobación posterior | Catálogo verificado en producción. Ventas verificadas en panel. Operaciones de escritura simuladas en pruebas. La carga solo admite declaración del operador. |
 
-Los agentes actuales son módulos del mismo proceso. La función de planificación original invoca investigación, análisis y creación bajo demanda. La autonomía recurrente comprobada corresponde a descubrimiento y vigilancia de Gumroad. El agente de tienda opera bajo aprobación. El repositorio carece de un servicio Review independiente.
+Los agentes actuales son módulos del mismo proceso. La función de planificación original invoca investigación, análisis y creación bajo demanda. La autonomía recurrente comprobada corresponde a descubrimiento y vigilancia de Gumroad. El agente de tienda opera bajo aprobación. Review opera como módulo independiente dentro del mismo proceso.
 
 ## Seguimiento de fase 1
 

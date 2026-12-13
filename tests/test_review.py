@@ -292,3 +292,29 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(Refused, "solicitud"):
                 studio.build(*args)
         self.assertEqual(len(studio.catalog(self.db)), 1)
+
+    def test_finance_rechecks_only_cash_and_never_issues_spend(self):
+        from bodive import finance
+        self.strong()
+        self.build()
+        self.attest()
+        first = self.audit()
+        self.assertTrue(first["approved"])
+        self.assertEqual(finance.reinvest(self.db, self.key)["ceiling_cents"], 0)
+        with self.assertRaises(Refused):
+            finance.command(self.db, f"sample {self.key} - studio p1 s1 EUR 1000")
+        finance.command(self.db, f"sample {self.key} 1 studio p1 s1 EUR 1000")
+        self.assertEqual(first, self.audit())
+        finance.command(self.db, "settle s1 1000 100 0 900 line1 bank1 CONFIRMO")
+        self.assertEqual(finance.reinvest(self.db, self.key)["ceiling_cents"], 0)
+        with patch.object(review_checks, "inspect", side_effect=AssertionError("duplicate")):
+            refreshed = self.audit()
+            self.assertEqual(refreshed["outcomes"][0]["net_receipts_cents"], 900)
+            proposal = finance.reinvest(self.db, self.key)
+            self.assertEqual(proposal["ceiling_cents"], 900)
+            self.assertFalse(proposal["authorized"])
+            self.assertEqual(self.db.report()["committed_cents"], 0)
+            finance.command(self.db, "refund s1 1000 debit CONFIRMO")
+            self.assertEqual(finance.reinvest(self.db, self.key)["ceiling_cents"], 0)
+            self.assertIn("postmarket", self.audit()["blocks"])
+            self.assertEqual(review.command(self.db, "show " + first["id"]), first)

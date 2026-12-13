@@ -191,11 +191,26 @@ def _inputs(query, task, context):
     for note in notes:
         note["applicable"] = note["kind"] in policy.ISSUES or note["context"] == context
     snapshots = sorted(_series(query, "review_outcome", task), key=lambda x: x["sequence"])
-    return notes, list({row["channel"]: row for row in snapshots}.values())
+    from .finance import review_cash
+    cash = review_cash(query, task)
+    latest = list({row["channel"]: row for row in snapshots}.values())
+    if cash:
+        latest.append(dict(cash, source="finance", channel="ledger"))
+    return notes, latest
 
 
 def _fingerprint(context, product, notes, snapshots):
     return _digest([policy.POLICY, context, product, notes, snapshots])
+
+
+def current_approval(query, task):
+    report = _latest(query, task)
+    if not report or not report["approved"] or report["domain"] != "studio":
+        return False
+    db = BoundMemory(query)
+    product = studio.lookup(db, report["product_id"], report["version"])
+    context = _context(research._build(db, report["dossier_id"], query))
+    return report["fingerprint"] == _fingerprint(context, product, *_inputs(query, task, context))
 
 
 def check_handoff(query, scope):
@@ -212,12 +227,7 @@ def check_handoff(query, scope):
                 other["product_id"] == item["product_id"] and other["version"] > item["version"]
                 for other in versions):
             raise Refused("Versión o dosier de Review incorrecto")
-        task = item["review_id"]
-        report = _latest(query, task)
-        context = _context(research._build(BoundMemory(query), item["dossier_id"], query))
-        product = {k: v for k, v in item.items() if k != "turn_hash"}
-        expected = _fingerprint(context, product, *_inputs(query, task, context))
-        if not report or not report["approved"] or report["fingerprint"] != expected:
+        if not current_approval(query, item["review_id"]):
             raise Refused("Falta dictamen favorable vigente de Review")
 
 

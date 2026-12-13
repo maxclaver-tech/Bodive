@@ -32,13 +32,8 @@ class StoreTasks:
 
     def sale(self, identifier):
         self.memory.store_query_slot()
-        raw = self.client.http.request(
-            "Gumroad", f"https://api.gumroad.com/v2/sales/{identifier}",
-            headers={"Authorization": "Bearer " + self.client.token},
-        )
-        sale = raw.get("sale")
-        if (raw.get("success") is not True or not isinstance(sale, dict)
-                or sale.get("id") != identifier or type(sale.get("refunded")) is not bool):
+        sale = self.client.sale(identifier)
+        if type(sale.get("refunded")) is not bool:
             raise Refused("Gumroad no confirmó el estado de la venta")
         return sale["refunded"], product_price(sale), any(
             sale.get(flag) is True for flag in ("test", "is_test", "disputed", "chargebacked")

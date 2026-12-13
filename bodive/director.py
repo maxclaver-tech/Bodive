@@ -30,6 +30,7 @@ def command(memory, instruction, message_id=None):
     args = fields[1] if len(fields) == 2 else ""
     if action == "help":
         return ("Director · " + ", ".join(tasks.DEPARTMENTS) + "\n"
+                "/director finance · /finance help\n"
                 "/director audit trading|gaming DOSIER · /audit help\n"
                 "/director studio DOSIER · /director revise DOSIER · /studio help\n"
                 "/director limits MERCADO CATÁLOGO DIARIO · /director research DOSIER · /research help\n"
@@ -37,6 +38,9 @@ def command(memory, instruction, message_id=None):
                 "Impacto 0–9. Dependencias por comas. Usa - para campos opcionales.\n"
                 "/director status · show ID · next [DEPTO] · retry ID · cancel ID\n"
                 "/director progress ID TURNO 50 · done ID TURNO evidencia · fail ID TURNO motivo")
+    if action == "finance" and not args:
+        from . import finance
+        return finance.summary(finance.report(memory))
     if action == "limits":
         values = args.split()
         if len(values) != 3 or any(not v.isascii() or not v.isdigit() or len(v) > 2 for v in values):
