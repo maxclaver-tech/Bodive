@@ -32,7 +32,7 @@ La simulación usa SQLite y trabaja sin credenciales ni red. Puedes aislar exper
 | Supervisor | Vincula la decisión al contenido, exige identidad autorizada y limita alcance y vigencia. |
 | Memoria | Conserva dosieres, decisiones, borradores, apuntes, eventos y la parada. |
 
-La contabilidad de esta versión es operativa y en EUR. Los cobros de Gumroad y los costes facturados se concilian manualmente. Para un reembolso, registra el cobro neto definitivo o reconcilia externamente si el cobro ya quedó asentado. Quedan pendientes la importación de ventas, las fuentes de demanda comercial directa y la detección automática de plagio.
+La [integración con Gumroad](docs/gumroad.md) contrasta ventas y devoluciones con [Finance](docs/reconciliation.md). El propietario verifica los cobros efectivos y costes en EUR. Los datos del catálogo y los pedidos observados nunca generan asientos automáticos.
 
 ## Verificación
 

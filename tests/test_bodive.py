@@ -17,6 +17,30 @@ class MemoryContract:
     def approve(self, row):
         self.memory.decide(row["id"], row["digest"], True, "telegram:42")
 
+    def test_shop_read_only_sync(self):
+        from bodive import shop, store_watch
+        telegram = Mock()
+        telegram.http.request.side_effect = [
+            {"success": True, "products": [{"id": "p1", "name": "Test", "published": True,
+                                           "currency": "USD", "price": 1200, "files": []}]},
+            {"success": True, "sales": []}]
+        with patch.dict(os.environ, GUMROAD_ACCESS_TOKEN="fixture"):
+            result = store_watch.run(self.memory, telegram)
+            self.assertEqual(result, self.memory.mode == "live")
+            self.assertFalse(store_watch.run(self.memory, telegram, manual=True))
+        if result:
+            self.assertEqual(telegram.http.request.call_count, 2)
+            summary = shop.report(self.memory)
+            self.assertEqual(summary["sales_status"], "complete")
+            self.assertEqual(summary["sales"]["observed"], 0)
+            self.assertTrue(summary["alerts"])
+            check = shop.command(self.memory, telegram, "checkrefund fixture-sale")
+            self.assertEqual(check, shop.command(self.memory, telegram, "checkrefund fixture-sale"))
+            self.assertNotIn("fixture-sale", check)
+            self.assertTrue(all("method" not in c.kwargs for c in telegram.http.request.call_args_list))
+        else:
+            telegram.http.request.assert_not_called()
+
     def test_studio_serial_commit_and_recovery(self):
         from bodive import research, studio
         from bodive.memory import now
@@ -51,6 +75,14 @@ class MemoryContract:
         self.assertEqual(len(review.command(self.memory, "history " + job["id"])), 1)
         self.assertEqual(tasks.report(reopened, job["id"])["evidence"], a["id"])
         self.assertEqual(reopened.report()["committed_cents"], 0)
+        if reopened.mode == "live":
+            from bodive.store_tasks import StoreTasks
+            with patch.dict(os.environ, GUMROAD_ACCESS_TOKEN="fixture"):
+                store = StoreTasks(reopened, Mock())
+                draft = store.prepare(f"draft {first['product_id']} 1 USD 1200 | Test | Example")
+                self.approve(draft)
+                with self.assertRaisesRegex(Refused, "dictamen"):
+                    store.handoff(draft["id"])
 
     def test_research_report_and_director_on_shared_memory(self):
         from bodive import research

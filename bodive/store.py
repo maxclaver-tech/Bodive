@@ -1,10 +1,11 @@
 """Gumroad store adapter. Never sends buyer data to Telegram or memory."""
+from hashlib import sha256
 import os
 import re
 from collections import Counter
 from datetime import timedelta
 from urllib.parse import urlencode
-from .memory import Refused, now
+from .memory import Refused, canonical, now
 
 PRODUCT_ID = r"[A-Za-z0-9_=-]{1,120}"
 
@@ -16,6 +17,45 @@ def product_price(item):
             and type(amount) is int and amount >= 0):
         return {"minor": amount, "currency": currency.upper()}
     return None
+
+
+def sale_state(item):
+    """Fail closed for accounting and refunds, including both chargeback spellings."""
+    tests = [item[k] for k in ("test", "is_test") if k in item]
+    charge = [item[k] for k in ("chargedback", "chargebacked") if k in item]
+    if any(v is True for v in tests):
+        return "test"
+    if (item.get("disputed") is True or any(v is True for v in charge)
+            or item.get("partially_refunded") is True):
+        return "disputed_or_partial"
+    if (not tests or not charge or any(v is not False for v in tests + charge)
+            or item.get("disputed") is not False or type(item.get("refunded")) is not bool
+            or item.get("partially_refunded", False) is not False):
+        return "unknown"
+    if "refunded_cents" in item and (type(item["refunded_cents"]) is not int or
+            item["refunded_cents"] != (item.get("price") if item["refunded"] else 0)):
+        return "unknown"
+    return "refunded" if item["refunded"] else "sale"
+
+
+def metadata(item):
+    result = {}
+    for key in ("sales_count", "sales_usd_cents"):
+        value = item.get(key)
+        result[key] = value if type(value) is int and value >= 0 else None
+    # Never retain signed URLs, raw file identifiers or arbitrary file fields.
+    result["files"] = None
+    files = item.get("files")
+    if isinstance(files, list) and len(files) <= 100:
+        manifest = []
+        for f in files:
+            if not isinstance(f, dict) or not isinstance(f.get("name"), str):
+                return result
+            manifest.append(canonical([f.get(k) for k in ("id", "name", "size", "filetype")]))
+        result["files"] = dict(count=len(files),
+                               fingerprint=sha256(canonical(sorted(manifest)).encode()).hexdigest())
+    return result
+
 
 class Store:
     def __init__(self,http):
@@ -47,7 +87,7 @@ class Store:
             raise Refused("Gumroad no confirmó la venta")
         return item
 
-    def products(self, *, include_price=False):
+    def products(self, *, include_price=False, detailed=False):
         data=self.get("products")
         rows=[]
         for item in data["products"][:20]:
@@ -61,12 +101,14 @@ class Store:
                    "published":item.get("published") if type(item.get("published")) is bool else None}
             if include_price:
                 row["price"] = product_price(item)
+            if detailed:
+                row.update(metadata(item))
             rows.append(row)
         return {"rows":rows,"returned":len(data["products"]),
                 "limited":len(rows)!=len(data["products"]) or
                 bool(data.get("next_page_url") or data.get("next_page_key"))}
 
-    def product(self, identifier, *, include_price=False):
+    def product(self, identifier, *, include_price=False, detailed=False):
         if not isinstance(identifier, str) or not re.fullmatch(PRODUCT_ID, identifier):
             raise Refused("ID de producto de Gumroad inválido")
         data = self.http.request(
@@ -82,6 +124,9 @@ class Store:
                "published": product["published"]}
         if include_price:
             row["price"] = product_price(product)
+        if detailed:
+            row.update(metadata(product))
+            row["copy_hash"] = sha256(canonical(product.get("description")).encode()).hexdigest()
         return row
 
     def set_visibility(self, identifier, published):
@@ -115,7 +160,7 @@ class Store:
             seen.add(identifier)
             if item.get("test") is True or item.get("is_test") is True:
                 counts["test"]+=1
-            elif item.get("refunded") is True or item.get("disputed") is True or item.get("chargebacked") is True:
+            elif item.get("refunded") is True or item.get("disputed") is True or sale_state(item) == "disputed_or_partial":
                 counts["refund_or_dispute"]+=1
             else:
                 counts["other"]+=1
@@ -143,9 +188,7 @@ class Store:
             if (not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_=-]{1,120}", identifier)
                     or not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency.upper())
                     or type(price) is not int or not 0 <= price <= 100000000
-                    or any(item.get(flag) is not False for flag in ("refunded", "disputed", "chargebacked"))
-                    or not (item.get("test") is False or item.get("is_test") is False)
-                    or item.get("test") is True or item.get("is_test") is True):
+                    or sale_state(item) != "sale"):
                 omitted += 1
                 continue
             key = sha256(identifier.encode()).hexdigest()

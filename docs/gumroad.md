@@ -1,0 +1,25 @@
+# Gumroad · operación de fase 7
+
+Usar el supervisor privado. Una propuesta es interna. Su aprobación solo cubre la operación descrita. No implica difusión, contacto ni gastos. No copiar datos de compradores, enlaces firmados, extractos ni secretos al chat.
+
+## Lecturas
+
+- `/shop` lee la caché. `/shop sync` permite un intento cada hora. El worker hace uno cada 24 horas desde el último intento. `/storewatch off` pausa ambos. `/stop` detiene operaciones. Máximo compartido de 12 consultas diarias UTC. El primer arranque de esta versión inicializa la lectura de ventas.
+- [API v2](https://gumroad.com/api). GET products devuelve hasta 20 fichas procesadas. Las lecturas incompletas se marcan. Se compara nombre, visibilidad, precio en unidades menores, contadores y huella de metadatos de archivos. Se pide hasta un detalle adicional si faltan archivos, priorizando el Tracker. Su referencia es 12 USD (1200 centavos). Una lista vacía o desconocida requiere comprobar el panel. Una huella de metadatos no demuestra el contenido.
+- GET sales requiere acceso a ventas. Lectura inicial y semanal completa, incremental con dos días de solape entre ellas. Máximo dos páginas de 100 registros por intento. Se conserva page_key y se reanuda en la siguiente sincronización. No se siguen URL de paginación. Si falta una clave válida, revisar el panel. Las devoluciones antiguas pueden tardar hasta el próximo recorrido completo en detectarse.
+- Examinar catalog_status, sales_status, through y full. Si hay error o lectura parcial, los datos conservados no acreditan el estado actual. sales_count y sales_usd_cents son contadores de Gumroad cuando existen. gross_minor agrupa importes de ventas observadas por divisa sin calcular liquidaciones. Un campo ausente queda desconocido. Las consultas antiguas `/store`, `/storeproducts`, `/storeinspect ID`, `/storesales` y `/storereconcile` consumen cuota y las dos últimas solo miran la primera página de los últimos 30 días.
+- [Finance](reconciliation.md) coteja huellas de venta y producto, importe, moneda y estado. unmatched requiere verificación, pending espera cobro, settled tiene asiento, reversed tiene reversión o anulación. Investigar discrepancias, ausencias, devoluciones, disputas y marcas ambiguas en [ventas](https://gumroad.com/customers) y [liquidaciones](https://gumroad.com/payouts). No se consulta información bancaria por API. Nunca sumar el panel al libro.
+
+## Comprobaciones del propietario
+
+1. `/shop inspect PRODUCTO` crea una tarea de lectura en Director. Usar `/director next marketing` y comprobar el ID. Contrastar el [editor](https://gumroad.com/products), descarga del vendedor, ficha pública y acceso al botón de compra. Sin comprar. Tras comprobar el archivo usar `/shop file PRODUCTO SHA256 BYTES CONFIRMO`. Repetir si cambia la ficha. La entrega al comprador requiere evidencia independiente.
+2. En [estadísticas](https://gumroad.com/dashboard/sales) filtrar un solo producto y periodo UTC. Usar `/shop metrics PRODUCTO AAAA-MM-DD AAAA-MM-DD VISTAS VENTAS CONFIRMO`. Conservar la evidencia privada y cerrar la tarea con referencia opaca. Se muestra el corte de fin más reciente, sin sumar periodos. Más de 31 días de antigüedad exige actualizar. Con menos de 100 vistas la muestra es insuficiente. Desde 100 sin ventas revisar la oferta. Las vistas no son usuarios únicos. Los comienzos de compra sin datos se dejan desconocidos.
+3. `/shop checkrefund VENTA` abre una investigación interna en Finance, identificada con una huella. No reembolsa. Revisar la solicitud, importe y liquidación en privado. Si los indicadores API son ambiguos no confirmar ni contabilizar.
+
+## Cambios individuales
+
+- `/shop draft PRODUCTO_STUDIO VERSIÓN USD 1200 | título | descripción` prepara una ficha privada. Admite EUR o USD en unidades menores. La entrega exige el candidato vigente aprobado por Review. Solo autoriza preparar un borrador sin publicar.
+- `/shop update PRODUCTO | título | descripción` y `/shop discount PRODUCTO PORCENTAJE CÓDIGO AAAA-MM-DD` fijan el alcance. Descuento de 1 a 99 %, un uso y hasta 30 días. Si el panel no permite aplicar las condiciones exactas, abstenerse.
+- Se mantienen `/storeprice PRODUCTO IMPORTE`, `/storefile PRODUCTO SHA256 NOMBRE` y `/storerefund VENTA` para devolución íntegra. Aunque la API documenta escrituras, esta integración deja esas operaciones al propietario. No sustituir archivos existentes por accidente.
+- Revisar con `/review ID`, aprobar o rechazar por separado en 24 h. `/storehandoff ID` revalida y entrega una vez. Actuar solo tras comprobar el alcance en el panel. `/storecheck ID` verifica precio o devolución por API. Para archivo añadir el SHA-256 comprobado. Para borrador, texto o descuento añadir el digest de aprobación tras contrastar el panel. Estas últimas son declaraciones del operador.
+- Solo el flujo anterior de visibilidad permite escritura API. `/storeactivate PRODUCTO` o `/storepause PRODUCTO` solicitan aprobación. `/storeapply ID` ejecuta y relee. Si hay duda usar `/storeverify ID` sin repetir el cambio.

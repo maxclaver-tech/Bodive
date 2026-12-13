@@ -1,6 +1,12 @@
-# BODIVE 2.0 | Estado de fase 6
+# BODIVE 2.0 | Estado de fase 7
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review y Finance. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 7 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance y Gumroad. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 8 sin iniciar.
+
+## Gumroad
+
+Sobre [PR #42](https://github.com/maxclaver-tech/Bodive/pull/42), la fase 7 amplía el agente de las PR #35 a #37. Reutiliza el worker, la cuota de tienda, las autorizaciones y los eventos. Sin migraciones. Ver [operación](gumroad.md). El 13 de diciembre se comprobó que [Monthly Client Profitability Tracker](https://maxclav.gumroad.com/l/coheym) figuraba publicado a 12 USD con un XLSX descargable por el vendedor. Se comprobaron fórmulas y ejemplo en LibreOffice. No se probó la entrega posterior al pago. Es una ficha anterior, separada del piloto de Studio. Consultar el informe privado BODIVE-Gumroad-2026-12-13.md para métricas y huella.
+
+**Validación**. 165 pruebas locales con SQLite y PostgreSQL desechable. Incluyen lecturas simuladas de proveedor, reanudación, deduplicación, conciliación, contracargos, control de evidencias y veto de Review. No se ejecutó ninguna operación comercial.
 
 ## Finance
 
