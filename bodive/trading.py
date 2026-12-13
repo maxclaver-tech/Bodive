@@ -123,6 +123,10 @@ def _quote(db, q, args, scope):
                 stress_minus_20_cents=stress["net_cents"], blocks=reasons, priority=report["priority"],
                 research_context=review._context(report), review_task="audit-trading-"+dossier,
                 provenance="operator_reported", simulated=True, booked=False, authorized_cents=0)
+    from . import gaming
+    profile = gaming.quote_profile(q, report, item)
+    if profile:
+        item.update(gaming=profile, review_task="audit-gaming-"+dossier)
     previous = _latest(q, dossier)
     digest = sha256(canonical(item).encode()).hexdigest()
     if previous and previous["digest"] == digest and _current(previous, report):
@@ -133,7 +137,7 @@ def _quote(db, q, args, scope):
     item.update(id=key, revision=revision, digest=digest, research_id=saved["report_id"],
                 created=now().isoformat())
     q("insert into events values (?,?,?,?)", "trade-"+key, item["created"], "trading_quote", canonical(item))
-    review.order(db, "trading", dossier)
+    review.order(db, "gaming" if profile else "trading", dossier)
     return item
 
 
@@ -157,12 +161,18 @@ def _authorized(db, q, item):
     task = item["review_task"]
     verdict = review._latest(q, task)
     report = research._build(db, item["dossier_id"], q)
-    context, scope = review.assessment_context(q, "trading", report)
-    if (not scope or scope["quote"] != item["id"] or not scope["current"] or item["blocks"]
-            or not verdict or verdict["domain"] != "trading" or not verdict["approved"]
-            or verdict.get("trading") != scope
-            or verdict["fingerprint"] != review._fingerprint(context, None, *review._inputs(q, task, context))):
-        raise Refused("Falta dictamen vigente de Review sobre la oferta exacta y Finance")
+    from . import gaming
+    if gaming.latest(q, item["dossier_id"]):
+        verdict = gaming.approved(q, report)
+        scope = verdict["gaming"]["trading"]
+    else:
+        context, scope = review.assessment_context(q, "trading", report)
+        if (not verdict or verdict["domain"] != "trading" or not verdict["approved"]
+                or verdict.get("trading") != scope
+                or verdict["fingerprint"] != review._fingerprint(context, None, *review._inputs(q, task, context))):
+            raise Refused("Falta dictamen vigente de Review sobre la oferta exacta y Finance")
+    if not scope or scope["quote"] != item["id"] or not scope["current"] or item["blocks"]:
+        raise Refused("Oferta bloqueada o desactualizada")
     f = item["finance"]
     if (finance.trade_estimate(f["sale_cents"], f["acquisition_cents"], f["overhead_cents"],
                                **item["schedule"]) != f or f["net_cents"] <= 0 or not f["within_ceiling"]):

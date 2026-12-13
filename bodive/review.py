@@ -116,12 +116,28 @@ def _technical(db, query, record, original):
 
 def _context(report):
     # Dates only matter when they change eligibility, not on every UTC rollover.
-    return _digest({k: report[k] for k in ("hypotheses", "reported_sources", "estimates",
-                                           "supplier_screen", "blocks")})
+    # JSON storage stringifies scenario keys. Keep the original numeric ordering
+    # so saved and in-memory reports match without invalidating existing reviews.
+    data = {k: report[k] for k in ("hypotheses", "reported_sources", "estimates",
+                                  "supplier_screen", "blocks")}
+    estimates = data["estimates"]
+    scenarios = {int(n): v for n, v in estimates["scenarios_cents"].items()}
+    data["estimates"] = dict(estimates, scenarios_cents=scenarios)
+    return _digest(data)
 
 
 def assessment_context(query, domain, report):
     context = _context(report)
+    if domain == "studio":
+        from . import gaming
+        if gaming.latest(query, report["dossier_id"]):
+            verdict = gaming.approved(query, report)
+            return _digest(["gaming-studio-v1", context, verdict["id"]]), None
+    if domain == "gaming":
+        from .gaming import review_scope
+        scope = review_scope(query, report)
+        if scope:
+            return _digest(["gaming-v1", context, scope]), scope
     if domain != "trading":
         return context, None
     scope = None
@@ -153,9 +169,10 @@ def record(memory, task, kind, ref, note, *, actor="simulation"):
         memory.require_running(query)
         db = BoundMemory(query)
         _, domain, _, original = _subject(db, task)
-        if kind not in policy.ISSUES | policy.ATTESTATIONS | policy.DOMAIN[domain]:
+        context, scope = assessment_context(query, domain, research._build(db, original["dossier_id"], query))
+        extra = set(scope.get("checks", [])) if scope else set()
+        if kind not in policy.ISSUES | policy.ATTESTATIONS | policy.DOMAIN[domain] | extra:
             raise Refused("Comprobación desconocida")
-        context, _ = assessment_context(query, domain, research._build(db, original["dossier_id"], query))
         item = dict(kind=kind, reference=_reference(ref), note=research._text(note),
                     actor=actor, context=context)
         key = _digest(task) + "-" + _digest(item)
@@ -221,7 +238,11 @@ def current_approval(query, task):
         return False
     db = BoundMemory(query)
     product = studio.lookup(db, report["product_id"], report["version"])
-    context = _context(research._build(db, report["dossier_id"], query))
+    current = research._build(db, report["dossier_id"], query)
+    try:
+        context, _ = assessment_context(query, "studio", current)
+    except Refused:
+        return False
     return report["fingerprint"] == _fingerprint(context, product, *_inputs(query, task, context))
 
 
@@ -253,14 +274,16 @@ def run(memory, task, turn=None, *, actor="simulation"):
         if not previous and (job["state"] != "claimed" or job["interrupted"] or job["claim_id"] != turn):
             raise Refused("Reclama el turno de Review vigente")
         current = research._build(db, original["dossier_id"], query)
-        context, trade = assessment_context(query, domain, current)
+        context, scope = assessment_context(query, domain, current)
         notes, snapshots = _inputs(query, task, context)
         fingerprint = _fingerprint(context, product, notes, snapshots)
         if previous and previous["fingerprint"] == fingerprint:
             return previous
         technical = _technical(db, query, product, original)
-        if trade:
-            technical["trading"] = trade
+        if scope:
+            technical[domain] = scope
+            if domain == "gaming" and scope["trading"]:
+                technical["trading"] = scope["trading"]
         latest = research._persist(query, current)
         version = product["version"] if product else None
         verdict = policy.evaluate(domain, latest, technical, notes, snapshots, version)
@@ -272,8 +295,8 @@ def run(memory, task, turn=None, *, actor="simulation"):
                       dossier_id=latest["dossier_id"], original_research=original["report_id"],
                       research_id=latest["report_id"], fingerprint=fingerprint,
                       recorded_at=now().isoformat(), actor=actor)
-        if trade:
-            result["trading"] = trade
+        if scope:
+            result[domain] = scope
         _save(query, "review_report", key, result)
         if not previous:
             tasks.update(db, task, turn, "done", key)
@@ -311,6 +334,9 @@ def summary(result):
              else result["domain"] + " · " + result["dossier_id"])
     names = ("Demanda", "Calidad", "Rentabilidad", "Diferenciación", "Comercialización", "Uso")
     lines = [title, f"{labels[result['decision']]} · {result['score']}/100 · Sin permiso de publicación"]
+    if result.get("gaming"):
+        p = result["gaming"]["profile"]
+        lines.append(f"Gaming · {p['platform']} · {p['territory']} · comprobación {p['checked']}")
     if result.get("trading"):
         lines.append("Reventa simulada · sin autorización de compra · " + str(result["trading"]["quote"]))
     lines.extend(f"{label} {result['points'][k]}/{v}"

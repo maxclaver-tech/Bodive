@@ -9,8 +9,9 @@ from bodive import cli, director, finance, research, review, review_policy, supe
 from bodive.memory import Memory, now, Refused
 
 
-def fixture(db, model="resale", cost=600, price=1200, intent="c.example/request"):
-    key = director.plan(db, "Transferable drawing resource", price, cost, 50)
+def fixture(db, model="resale", cost=600, price=1200, intent="c.example/request",
+            product="Transferable drawing resource"):
+    key = director.plan(db, product, price, cost, 50)
     research.command(db, f"brief {key} {model} low {price} {cost} 50 "
                      "| Export files | Designers | Licensed portal | Demand check | Editable sample")
     date = now().date()-timedelta(days=1)

@@ -25,6 +25,7 @@ def telegram(http):
 def parser():
     root = argparse.ArgumentParser(prog="bodive")
     commands = root.add_subparsers(dest="command", required=True)
+    commands.add_parser("gaming").add_argument("instruction", nargs="+")
     commands.add_parser("trading").add_argument("instruction", nargs="+")
     commands.add_parser("marketing").add_argument("instruction", nargs="+")
     commands.add_parser("finance").add_argument("instruction", nargs="+")
@@ -146,11 +147,12 @@ def proposal(args, memory):
 def execute(args, memory, http):
     command = args.command
     live = memory.mode == "live"
-    if command == "trading":
-        from . import trading
+    if command in {"gaming", "trading"}:
+        from . import gaming, trading
         if live and args.instruction[0] != "help":
-            raise Refused("Usa el supervisor privado para Trading")
-        return trading.command(memory, " ".join(args.instruction))
+            raise Refused("Usa el supervisor privado para " + command.title())
+        engine = gaming if command == "gaming" else trading
+        return engine.command(memory, " ".join(args.instruction))
     if command == "marketing":
         from . import campaigns
         if live and args.instruction[0] not in {"help", "pilot"}:

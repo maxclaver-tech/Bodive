@@ -53,6 +53,8 @@ def order(memory, dossier, *, revise=False):
         db = BoundMemory(query)
         report = research.report(db, dossier)
         _eligible(report)
+        from . import gaming
+        gaming_verdict = gaming.approved(query, report)["id"] if gaming.latest(query, dossier) else None
         key = report["report_id"]
         predecessor = "research-" + key
         source = tasks.report(db, predecessor)
@@ -82,6 +84,9 @@ def order(memory, dossier, *, revise=False):
         binding = dict(role="studio", report_id=key, product_id=product_id, version=version,
                        dossier_id=dossier, recipe=recipe, defect=defect)
         job_id = f"studio-{product_id}-{version}-{key[:12]}"
+        if gaming_verdict:
+            binding["gaming"] = gaming_verdict
+            job_id += "-" + gaming_verdict[-8:]
         return tasks.add(db, job_id, "studio", f"Fabricar {product_id} · {report['product']}",
                          source["priority"], f"Paquete v{version} probado para Review",
                          [predecessor] + ([previous["review_id"]] if defect else []), binding=binding)
@@ -95,6 +100,10 @@ def _spec(db, task, turn):
             or job["waiting_for"]):
         raise Refused("Hace falta una orden de Studio y un turno vigente")
     report = research.report(db, link["dossier_id"])
+    from . import gaming
+    with db.transaction() as query:
+        if gaming.latest(query, link["dossier_id"]) and gaming.approved(query, report)["id"] != link.get("gaming"):
+            raise Refused("La propuesta de Gaming cambió. Renueva la orden de Studio")
     _eligible(report)
     if report["report_id"] != link["report_id"] or job["priority"] != report["priority"]:
         raise Refused("Informe distinto. Cancela la orden y prioriza de nuevo el informe actual")
