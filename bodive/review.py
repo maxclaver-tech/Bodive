@@ -120,6 +120,18 @@ def _context(report):
                                            "supplier_screen", "blocks")})
 
 
+def assessment_context(query, domain, report):
+    context = _context(report)
+    if domain != "trading":
+        return context, None
+    scope = None
+    if report["model"] == "resale":
+        from .trading import review_scope
+        scope = review_scope(query, report)
+    # Invalidate only old trading verdicts. Never transfer evidence across offers.
+    return _digest(["resale-v1", context, scope]), scope
+
+
 def _actor(memory, actor):
     if memory.mode == "live" and not re.fullmatch(r"telegram:[1-9][0-9]{0,15}", actor):
         raise Refused("Review requiere el canal privado del propietario")
@@ -143,7 +155,7 @@ def record(memory, task, kind, ref, note, *, actor="simulation"):
         _, domain, _, original = _subject(db, task)
         if kind not in policy.ISSUES | policy.ATTESTATIONS | policy.DOMAIN[domain]:
             raise Refused("Comprobación desconocida")
-        context = _context(research._build(db, original["dossier_id"], query))
+        context, _ = assessment_context(query, domain, research._build(db, original["dossier_id"], query))
         item = dict(kind=kind, reference=_reference(ref), note=research._text(note),
                     actor=actor, context=context)
         key = _digest(task) + "-" + _digest(item)
@@ -241,12 +253,14 @@ def run(memory, task, turn=None, *, actor="simulation"):
         if not previous and (job["state"] != "claimed" or job["interrupted"] or job["claim_id"] != turn):
             raise Refused("Reclama el turno de Review vigente")
         current = research._build(db, original["dossier_id"], query)
-        context = _context(current)
+        context, trade = assessment_context(query, domain, current)
         notes, snapshots = _inputs(query, task, context)
         fingerprint = _fingerprint(context, product, notes, snapshots)
         if previous and previous["fingerprint"] == fingerprint:
             return previous
         technical = _technical(db, query, product, original)
+        if trade:
+            technical["trading"] = trade
         latest = research._persist(query, current)
         version = product["version"] if product else None
         verdict = policy.evaluate(domain, latest, technical, notes, snapshots, version)
@@ -258,6 +272,8 @@ def run(memory, task, turn=None, *, actor="simulation"):
                       dossier_id=latest["dossier_id"], original_research=original["report_id"],
                       research_id=latest["report_id"], fingerprint=fingerprint,
                       recorded_at=now().isoformat(), actor=actor)
+        if trade:
+            result["trading"] = trade
         _save(query, "review_report", key, result)
         if not previous:
             tasks.update(db, task, turn, "done", key)
@@ -295,6 +311,8 @@ def summary(result):
              else result["domain"] + " · " + result["dossier_id"])
     names = ("Demanda", "Calidad", "Rentabilidad", "Diferenciación", "Comercialización", "Uso")
     lines = [title, f"{labels[result['decision']]} · {result['score']}/100 · Sin permiso de publicación"]
+    if result.get("trading"):
+        lines.append("Reventa simulada · sin autorización de compra · " + str(result["trading"]["quote"]))
     lines.extend(f"{label} {result['points'][k]}/{v}"
                  for label, (k, v) in zip(names, policy.WEIGHTS.items()))
     if result["blocks"]:

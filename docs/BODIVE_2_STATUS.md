@@ -1,6 +1,10 @@
-# BODIVE 2.0 | Estado de fase 8
+# BODIVE 2.0 | Estado de fase 9
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad y Marketing. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 9 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing y Trading. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 10 sin iniciar.
+
+## Trading
+
+[Reventa digital](trading.md) en simulación supervisada. Research aporta las fuentes, Finance calcula la exposición y Review vincula su dictamen a la oferta. Director limita la entrada a un turno por lote. Sin acceso al laboratorio BTC/EUR. Piloto sintético de una unidad con 6,50 EUR de exposición, 4 EUR netos previstos y 3,10 EUR netos simulados tras nueve días ficticios. Sin compras, ventas reales ni proveedores acreditados por el piloto. La validación documental y la actualización de precios requieren intervención del operador.
 
 ## Marketing
 

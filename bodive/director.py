@@ -30,7 +30,7 @@ def command(memory, instruction, message_id=None):
     args = fields[1] if len(fields) == 2 else ""
     if action == "help":
         return ("Director · " + ", ".join(tasks.DEPARTMENTS) + "\n"
-                "/director finance · /finance help\n"
+                "/director finance · /finance help · /director trading ID · /trading help\n"
                 "/director audit trading|gaming DOSIER · /audit help\n"
                 "/director studio DOSIER · /director revise DOSIER · /studio help\n"
                 "/director limits MERCADO CATÁLOGO DIARIO · /director research DOSIER · /research help\n"
@@ -47,6 +47,9 @@ def command(memory, instruction, message_id=None):
             raise Refused("Usa /director limits 30 20 4 o límites inferiores")
         memory.set_research_limits(dict(zip(("market", "catalog", "daily"), map(int, values))))
         return "Límites diarios gratuitos actualizados. Consulta /quota"
+    if action == "trading" and len(args.split()) == 1:
+        from . import trading
+        return trading.propose(memory, args)
     if action == "audit" and len(args.split()) == 2:
         from . import review
         return review.order(memory, *args.split())
