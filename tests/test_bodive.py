@@ -68,6 +68,35 @@ class MemoryContract:
                 self.assertEqual(store_watch.claim(self.memory), "sales")
             self.assertFalse(store_watch.claim(self.memory))
 
+    def test_gaming_joint_review_single_proposal(self):
+        from bodive import gaming, trading
+        from test_gaming import scenario, audit
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        key, check, instruction = scenario(self.memory)
+
+        def run(command):
+            return gaming.command(self.memory, command, actor)
+
+        with ThreadPoolExecutor(2) as pool:
+            one, two = pool.map(run, [check]*2)
+            self.assertEqual(one, two)
+            row = trading.command(self.memory, instruction, actor)
+            self.assertTrue(audit(self.memory, key, actor)["approved"])
+            director.command(self.memory, "gaming "+key)
+            turn = tasks.claim(self.memory, "gaming")["claim_id"]
+            one, two = pool.map(run, [f"propose {key} {turn}"]*2)
+            self.assertEqual(one, two)
+        director.command(self.memory, "trading "+row["id"])
+        turn = tasks.claim(self.memory, "trading")["claim_id"]
+        trading.command(self.memory, f"enter {row['id']} {turn}", actor)
+        result = trading.command(self.memory, f"sell {row['id']} 1000 3", actor)
+        self.assertEqual(result["net_cents"], 220)
+        self.assertFalse(result["booked"])
+        self.assertEqual(self.memory.report()["committed_cents"], 0)
+        with self.memory.transaction() as q:
+            self.assertEqual(q("select count(*) as n from events where name='gaming_proposal'").fetchone()["n"], 1)
+            self.assertEqual(q("select count(*) as n from ledger").fetchone()["n"], 0)
+
     def test_resale_atomic_and_isolated(self):
         from bodive import trading, review
         from test_trading import fixture, audit

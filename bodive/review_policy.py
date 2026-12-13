@@ -46,7 +46,10 @@ def evaluate(domain, report, technical, notes, outcomes, version):
     missing = DOMAIN[domain] - facts
     blocks = set()
     margin, scenario = e["margin_cents"], e["scenarios_cents"]["5"]
-    if domain == "trading" and report["model"] == "resale":
+    if "gaming" in technical:
+        blocks.update(technical["gaming"]["blocks"])
+        missing.update(set(technical["gaming"]["checks"]) - facts)
+    if "trading" in technical and report["model"] == "resale":
         trade = technical["trading"]
         blocks.update(trade["blocks"])
         margin = trade.get("finance", {}).get("net_cents", 0)

@@ -109,10 +109,12 @@ def on_message(memory, telegram, message):
         memory.stop(actor)
         telegram.send("BODIVE stopped. Pending and approved operations were cancelled.")
         return
-    if text == "/trading" or text.startswith("/trading "):
-        from . import trading
-        result = trading.command(memory, text[8:].strip(), actor if memory.mode == "live" else "simulation")
-        telegram.send(result if isinstance(result, str) else "Trading · SIMULACIÓN · 0 EUR reales autorizados\n"
+    if text.partition(" ")[0] in {"/trading", "/gaming"}:
+        from . import gaming, trading
+        name, _, instruction = text.partition(" ")
+        engine = gaming if name == "/gaming" else trading
+        result = engine.command(memory, instruction.strip(), actor if memory.mode == "live" else "simulation")
+        telegram.send(result if isinstance(result, str) else name[1:].title() + " · SIMULACIÓN · 0 EUR reales autorizados\n"
                       + json.dumps(result, indent=2, ensure_ascii=False))
         return
     if text == "/marketing" or text.startswith("/marketing "):
@@ -562,7 +564,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /trading help, /marketing help, /shop help, /finance help, /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /finance pending, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /gaming help, /trading help, /marketing help, /shop help, /finance help, /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /finance pending, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 

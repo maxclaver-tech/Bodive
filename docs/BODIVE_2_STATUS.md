@@ -1,6 +1,10 @@
-# BODIVE 2.0 | Estado de fase 9
+# BODIVE 2.0 | Estado de fase 10
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing y Trading. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 10 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing, Trading y Gaming. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 11 sin iniciar.
+
+## Gaming
+
+[Guía, restricciones e investigación](gaming.md). Revisión de condiciones por expediente, con evidencia del operador. Propuestas supervisadas para Studio o Trading. Se probó una unidad ficticia con 6,50 EUR de exposición, venta virtual de 10 EUR, comisión de 1,30 EUR y neto simulado de 2,20 EUR. Cero gasto real. Sin proveedor habilitado para compras. El concepto de cuaderno de créditos para desarrolladores quedó rechazado por falta de evidencias. No confundirlo con las pruebas sintéticas aprobadas.
 
 ## Trading
 
