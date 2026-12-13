@@ -199,11 +199,15 @@ def report(memory, identifier):
     with memory.transaction() as query:
         memory.require_running(query)
         result = _build(BoundMemory(query), identifier, query)
-        # Stable ID for the same day and evidence, including across worker retries.
-        payload = canonical(result)
-        key = sha256(payload.encode()).hexdigest()[:32]
-        query("insert into events values (?, ?, ?, ?) on conflict (id) do nothing",
-              "research-" + key, now().isoformat(), "research_report", payload)
+        return _persist(query, result)
+
+
+def _persist(query, result):
+    # Stable ID for the same day and evidence, including across worker retries.
+    payload = canonical(result)
+    key = sha256(payload.encode()).hexdigest()[:32]
+    query("insert into events values (?, ?, ?, ?) on conflict (id) do nothing",
+          "research-" + key, now().isoformat(), "research_report", payload)
     return {"report_id": key, **json.loads(payload)}
 
 

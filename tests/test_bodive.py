@@ -40,6 +40,16 @@ class MemoryContract:
         self.assertEqual(tasks.report(reopened)["departments"]["review"]["total"], 1)
         self.assertEqual(tasks.report(reopened, first["review_id"])["state"], "pending")
         self.assertTrue(studio.lookup(reopened, first["product_id"], 1, download=True).startswith(b"PK"))
+        from bodive import review
+        job = tasks.claim(reopened, "review")
+        actor = "telegram:42" if reopened.mode == "live" else "simulation"
+        with ThreadPoolExecutor(2) as pool:
+            a, b = pool.map(lambda _: review.run(reopened, job["id"], job["claim_id"], actor=actor), range(2))
+        self.assertEqual(a, b)
+        self.assertEqual(a["technical"]["defects"], [])
+        self.assertIn("rights", a["blocks"])
+        self.assertEqual(len(review.command(self.memory, "history " + job["id"])), 1)
+        self.assertEqual(tasks.report(reopened, job["id"])["evidence"], a["id"])
         self.assertEqual(reopened.report()["committed_cents"], 0)
 
     def test_research_report_and_director_on_shared_memory(self):

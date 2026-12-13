@@ -72,12 +72,11 @@ def order(memory, dossier, *, revise=False):
             previous = max(history, key=lambda item: item["version"])
             if not revise or previous["dossier_id"] != dossier or previous["product_id"] != product_id:
                 raise Refused("Ya existe un producto para esta oportunidad")
-            review = tasks.report(db, previous["review_id"])
-            if review["state"] != "failed" or not review["error"]:
-                raise Refused("Review debe registrar un defecto antes de corregir")
+            from .review import correction
+            defect = correction(query, previous["review_id"])
             if previous["generator"] == _fingerprint():
                 raise Refused("Corrige el generador y sus pruebas antes de repetir")
-            version, defect = previous["version"] + 1, review["error"]
+            version = previous["version"] + 1
         elif revise:
             raise Refused("No hay una versión previa")
         binding = dict(role="studio", report_id=key, product_id=product_id, version=version,
@@ -85,7 +84,7 @@ def order(memory, dossier, *, revise=False):
         job_id = f"studio-{product_id}-{version}-{key[:12]}"
         return tasks.add(db, job_id, "studio", f"Fabricar {product_id} · {report['product']}",
                          source["priority"], f"Paquete v{version} probado para Review",
-                         [predecessor], binding=binding)
+                         [predecessor] + ([previous["review_id"]] if defect else []), binding=binding)
 
 
 def _spec(db, task, turn):
@@ -147,10 +146,9 @@ def build(memory, task, turn):
                 if prior["version"] >= spec["version"]:
                     raise Refused("Versión ya fabricada")
                 if prior["version"] == spec["version"] - 1:
-                    review = tasks.report(db, prior["review_id"])
-                    if review["state"] != "failed" or review["error"] != spec["defect"]:
+                    from .review import correction
+                    if correction(query, prior["review_id"]) != spec["defect"]:
                         raise Refused("Ha cambiado la solicitud de corrección")
-                    tasks.manage(db, prior["review_id"], "cancel")
         files = tools.generate(spec)
         checks = tools.verify(spec, files)
         candidate = tools.package(files)

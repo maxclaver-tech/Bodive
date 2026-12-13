@@ -53,6 +53,8 @@ def handoff(memory, identifier, dossier_id, filename, data):
         from .tasks import check_assignment
         check_assignment(query, identifier, timestamp)
         scope = verify_artifact(json.loads(row["payload"]), dossier_id, filename, data)
+        from .review import check_handoff
+        check_handoff(query, scope)
         query("update approvals set status='claimed', claimed_at=? where id=?",
               timestamp, identifier)
         memory.audit(query, "manual_publication_handoff", id=identifier,

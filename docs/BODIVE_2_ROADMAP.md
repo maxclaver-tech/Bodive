@@ -8,8 +8,8 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 2. BODIVE Director | Coordinación persistente de los siete departamentos, control de dependencias, prioridades, presupuesto, autorizaciones, recuperación y pruebas. |
 | 3. BODIVE Research | Informes trazables de necesidades, precios, proveedores, reventa y rentabilidad estimada. Priorizar la validación y transferirla al Director bajo cuotas. |
 | 4. BODIVE Studio | Convertir una oportunidad priorizada en un prototipo, una versión probada, un paquete privado y una tarea independiente de Review. |
-| 5. Pendiente | Sin iniciar. Mantener el candidato privado hasta que se solicite la revisión correspondiente. |
+| 5. BODIVE Review | Auditoría independiente y persistente por versión, vetos obligatorios, decisiones, correcciones limitadas, oportunidades de Trading y Gaming y seguimiento posterior. |
 
-Director, Research y Studio implementados y probados. El piloto de fabricación terminó con una única versión pendiente de Review. Quedan fuera de esta fase los dictámenes, la publicación, la captación y las mediciones de ventas por canal.
+Fases 1 a 5 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Fase 6 sin iniciar.
 
 El encargo de Dirección sustituyó la prioridad anterior de la fase 2. Siguen pendientes el diagnóstico por etapa de los avisos de sondeo, la medición del respaldo antes de cambiar su frecuencia y la conciliación comercial de visitas, pedidos, devoluciones, cobros y gastos reales.

@@ -1,12 +1,20 @@
-# BODIVE 2.0 | Estado de fase 4
+# BODIVE 2.0 | Estado de fase 5
 
-12 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research y Studio. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 5 sin iniciar.
+13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio y Review. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 6 sin iniciar.
+
+## Review
+
+Base de Studio en [PR #40](https://github.com/maxclaver-tech/Bodive/pull/40). Review contrasta el paquete con su informe original de Research y los datos vigentes. Persiste comprobaciones, notas, resultados por canal y dictámenes sucesivos en eventos con transacción de Director. La independencia se aplica en los comandos y las transiciones de la aplicación. La infraestructura y el rol de base de datos son compartidos. No se modificaron permisos.
+
+**Piloto v1**. Único producto del catálogo privado auditado en una copia aislada. Rechazado para comercialización con 35/100. Superó las pruebas técnicas estáticas. Faltan acreditación de derechos, contraste de requisitos y afirmaciones, revisión de riesgos, demanda independiente con intención de pago y justificación de la rentabilidad. Sin defecto técnico que motive fabricar v2. La plantilla anterior ajena al catálogo pasó la comprobación de fórmulas por separado. Sin equivalencia comercial acreditada. No hay resultados de ventas atribuibles al piloto en esa copia.
+
+**Validación de fase 5**. 140 pruebas locales con Python 3.12, SQLite y PostgreSQL desechable. Incluyen concurrencia, persistencia, recuperación, integridad, límites de puntuación y correcciones, vetos sobre 100 puntos, entrega manual y métricas simuladas. Trading y Gaming se probaron con casos sintéticos, sin ejecutar operaciones. Sin migraciones, gastos ni publicación. Verificar el commit activo en Render antes de operar por Telegram.
 
 ## Studio
 
 Sobre la [PR #39](https://github.com/maxclaver-tech/Bodive/pull/39), Studio añade fabricación individual, especificaciones, prototipos, pruebas, versiones inmutables, catálogo y entrega privada. Reutiliza Excel, Markdown y PDF. Los generadores disponibles son la herramienta de rentabilidad por cliente con calculadora HTML y script CSV, y el cuaderno educativo de práctica en PDF y Markdown. Otros productos requieren implementar y probar su generador. Studio carece de autoridad para emitir un dictamen o publicar.
 
-**Piloto aislado**. Se recuperó el informe digital de la fase 3 con la misma huella y se reprodujo la priorización en SQLite. El catálogo del piloto guarda una versión y una tarea de Review pendiente. El ZIP privado contiene el candidato, la ficha con comprobaciones y la guía de revisión. Para la próxima sesión conserva la copia privada del catálogo y el ZIP. No se cargaron datos de ejemplo en producción ni se modificó la tienda.
+**Piloto aislado**. Se recuperó el informe digital de la fase 3 con la misma huella y se reprodujo la priorización en SQLite. La copia de fase 4 conserva el estado anterior al dictamen. El ZIP privado contiene el candidato, la ficha con comprobaciones y la guía de revisión. Para la próxima sesión conserva la copia privada del catálogo y el ZIP. No se cargaron datos de ejemplo en producción ni se modificó la tienda.
 
 **Validación de fase 4**. 127 pruebas con Python 3.12, SQLite y PostgreSQL desechable. Se comprobaron órdenes inválidas, caducidad, cambios de evidencia, reintentos, concurrencia, integridad, correcciones y entrega atómica. El piloto se recalculó en LibreOffice, se inspeccionaron las páginas del PDF y se probó la calculadora sin conexión en Chromium con dos tamaños de pantalla. Se corrigió el recálculo al restaurar el ejemplo. Falta validar en Excel nativo y con usuarios reales. Consultar el commit activo en Render antes de operar por Telegram.
 

@@ -87,8 +87,8 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
             "dependencies": sorted(set(dependencies)), "approval": approval}
     if binding is not None:
         spec["binding"] = binding
-    elif identifier.startswith(("studio-", "review-studio-")):
-        raise Refused("Identificador reservado a la fabricación")
+    elif identifier.startswith(("studio-", "review-studio-", "audit-trading-", "audit-gaming-")):
+        raise Refused("Identificador reservado a Studio o Review")
     with memory.transaction() as query:
         memory.require_running(query)
         jobs = local_queue._jobs(query)
@@ -191,6 +191,11 @@ def update(memory, identifier, claim_id, action, value):
                 raise Refused("El progreso debe avanzar hasta un máximo de 99")
             task.update(progress=value, lease_until=(current + LEASE).isoformat())
         elif action == "done":
+            if task.get("binding", {}).get("role") == "review":
+                from .review import _latest
+                result = _latest(query, identifier)
+                if not result or result["id"] != value:
+                    raise Refused("Solo Review puede cerrar el dictamen")
             if task.get("binding", {}).get("role") == "studio":
                 if not query("select id from events where id=? and name='studio_version'",
                              "version-" + identifier).fetchone():
@@ -230,6 +235,8 @@ def manage(memory, identifier, action):
                 raise Refused("Revisar la autorización antes de recuperar")
             task["state"] = "pending"
         elif action == "cancel":
+            if task.get("binding", {}).get("role") == "review":
+                raise Refused("Se conserva la entrega para Review")
             if status in {"claimed", "done"} or (
                     status == "blocked" and _approval(query, task["approval"])["status"] == "claimed"):
                 raise Refused("Concilia la operación consumida")

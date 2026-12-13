@@ -1,0 +1,296 @@
+"""Independent, append-only assessments of typed Director assignments."""
+import json
+import re
+from hashlib import sha256
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
+
+from openpyxl.utils.exceptions import InvalidFileException
+
+from . import pilot_metrics, research, review_checks, review_policy as policy, studio, tasks
+from .memory import BoundMemory, Refused, canonical, now
+
+HELP = """Review · Dictámenes internos sin autorización de publicación.
+/director audit trading|gaming DOSIER o usa la tarea de Review creada por Studio.
+/director next review · /audit run TAREA TURNO
+/audit note TAREA TIPO REFERENCIA | comprobación del operador
+/audit run TAREA · /audit history TAREA · /audit show INFORME
+/audit outcomes TAREA CANAL VISITAS PEDIDOS DEVUELTOS NETO COSTES REFERENCIA
+Acumulados por canal en céntimos EUR. Ver docs/BODIVE_2_CONTINUITY.md."""
+
+
+def _digest(data):
+    return sha256(canonical(data).encode()).hexdigest()[:32]
+
+
+def _save(query, name, key, data):
+    query("insert into events values (?, ?, ?, ?)", name + "-" + key,
+          now().isoformat(), name, canonical(data))
+
+
+def _get(query, name, key):
+    row = query("select detail from events where name=? and id=?", name, name + "-" + key).fetchone()
+    return json.loads(row["detail"]) if row else None
+
+
+def _series(query, name, task):
+    return [json.loads(row["detail"]) for row in query(
+        "select detail from events where name=? and id like ? order by created_at,id",
+        name, name + "-" + _digest(task) + "-%")]
+
+
+def _latest(query, task):
+    reports = _series(query, "review_report", task)
+    return max(reports, key=lambda r: r["revision"], default=None)
+
+
+def correction(query, task):
+    decision = _latest(query, task)
+    if not decision or not decision["request_correction"]:
+        raise Refused("Review debe solicitar una corrección dentro del límite")
+    return decision["id"]
+
+
+def order(memory, domain, dossier):
+    if domain not in {"trading", "gaming"}:
+        raise Refused("Se admite trading o gaming")
+    with memory.transaction() as query:
+        db = BoundMemory(query)
+        memory.require_running(query)
+        key = f"audit-{domain}-{dossier}"
+        if key in tasks._tasks(query):
+            return tasks.report(db, key)
+        report = research.report(db, dossier)
+        return tasks.add(db, key, "review",
+                         f"Evaluar {domain} · " + report["product"], report["priority"],
+                         "Dictamen interno sobre el dosier " + dossier,
+                         binding=dict(role="review", domain=domain, report_id=report["report_id"]))
+
+
+def _subject(db, task):
+    job = tasks.report(db, task)
+    link = job.get("binding", {})
+    if (job["department"] != "review" or link.get("role") != "review" or job["approval"]
+            or job["waiting_for"] or job["state"] in {"cancelled", "failed"}):
+        raise Refused("Se requiere una tarea habilitada de Review")
+    if "studio_task" in link:
+        source = tasks.report(db, link["studio_task"])
+        spec = source["binding"]
+        record = studio.lookup(db, spec["product_id"], spec["version"])
+        if (record["review_id"] != task or record["task"] != source["id"]
+                or source["evidence"] != record["archive_sha256"]):
+            raise Refused("Entrega no vinculada a esta tarea")
+        return job, "studio", record, research.show(db, record["report_id"])
+    return job, link["domain"], None, research.show(db, link["report_id"])
+
+
+def _technical(db, query, record, original):
+    if not record:
+        return dict(checks=[], defects=[], instructions=False, scope="opportunity_only")
+    key = _digest([policy.POLICY, record, original["report_id"]])
+    cached = _get(query, "review_technical", key)
+    if cached:
+        return cached
+    h = original["hypotheses"]
+    demand = [s for s in original["reported_sources"] if s["current"] and s["kind"] in {"need", "intent"}]
+    defects, checks = [], []
+    if (record["dossier_id"] != original["dossier_id"] or record["product"] != original["product"]
+            or record["audience"] != h["customer"] or record["demand"] != demand
+            or record["requirements"] != [h["problem"], h["differentiator"],
+                                          "Uso local, instrucciones y ejemplo reproducible"]
+            or record["production_cost_cents"] != 0 or record["approved"] or record["published"]):
+        defects.append("La entrega incumple la especificación de Research o los límites de Studio")
+    else:
+        checks.append("Coincidencia de requisitos, público, evidencia y coste")
+    try:
+        data = studio.lookup(db, record["product_id"], record["version"], download=True)
+        checks.extend(review_checks.inspect(record, data))
+    except (ValueError, KeyError, BadZipFile, ParseError, InvalidFileException, OSError,
+            RuntimeError, TypeError, IndexError, EOFError) as error:
+        defects.append("Paquete no validado · " + str(error)[:150])
+    result = dict(checks=checks, defects=defects, instructions=not defects,
+                  candidate_sha256=record["candidate_sha256"], archive_sha256=record["archive_sha256"])
+    _save(query, "review_technical", key, result)
+    return result
+
+
+def _context(report):
+    # Dates only matter when they change eligibility, not on every UTC rollover.
+    return _digest({k: report[k] for k in ("hypotheses", "reported_sources", "estimates",
+                                           "supplier_screen", "blocks")})
+
+
+def _actor(memory, actor):
+    if memory.mode == "live" and not re.fullmatch(r"telegram:[1-9][0-9]{0,15}", actor):
+        raise Refused("Review requiere el canal privado del propietario")
+    if memory.mode == "simulation" and actor != "simulation":
+        raise Refused("Actor de simulación inválido")
+
+
+def _reference(ref):
+    if ref.startswith("https://"):
+        return research._url(ref)
+    if not re.fullmatch(r"ref-[A-Za-z0-9_-]{6,80}", ref):
+        raise Refused("Usa una URL pública o ref- seguido de un identificador de evidencia privada")
+    return ref
+
+
+def record(memory, task, kind, ref, note, *, actor="simulation"):
+    _actor(memory, actor)
+    with memory.transaction() as query:
+        memory.require_running(query)
+        db = BoundMemory(query)
+        _, domain, _, original = _subject(db, task)
+        if kind not in policy.ISSUES | policy.ATTESTATIONS | policy.DOMAIN[domain]:
+            raise Refused("Comprobación desconocida")
+        context = _context(research._build(db, original["dossier_id"], query))
+        item = dict(kind=kind, reference=_reference(ref), note=research._text(note),
+                    actor=actor, context=context)
+        key = _digest(task) + "-" + _digest(item)
+        if not _get(query, "review_note", key):
+            if len(_series(query, "review_note", task)) >= 50:
+                raise Refused("Máximo de 50 comprobaciones por tarea")
+            _save(query, "review_note", key, dict(item, recorded_at=now().isoformat()))
+        return "Evidencia declarada por el operador. Actualiza el dictamen con /audit run " + task
+
+
+def outcomes(memory, task, channel, visits, orders, refunds, net, costs, ref, *, actor="simulation"):
+    """Cumulative, attributed snapshots. Never post revenue to the ledger."""
+    _actor(memory, actor)
+    row = pilot_metrics.summarize([dict(channel=channel, visits=visits, checkout_starts=None,
+                                      paid_orders=orders, refunded_orders=refunds)])["channels"][0]
+    if (any(type(n) is not int or not 0 <= n <= 10**9 for n in (net, costs))
+            or (not row["retained_orders"] and net)):
+        raise Refused("Importes incompatibles con la cohorte")
+    alert = net < costs or (orders and refunds * 5 >= orders) or (
+        visits >= pilot_metrics.MIN_VISITS and not row["retained_orders"])
+    with memory.transaction() as query:
+        memory.require_running(query)
+        if not _latest(query, task):
+            raise Refused("Falta dictamen de referencia")
+        item = dict(row, actor=actor, reference=_reference(ref), net_receipts_cents=net,
+                    costs_cents=costs, result_cents=net-costs, alert=bool(alert), booked=False)
+        key = _digest(task) + "-" + _digest(item["reference"])
+        saved = _get(query, "review_outcome", key)
+        if saved:
+            if not all(saved[k] == v for k, v in item.items()):
+                raise Refused("La referencia ya identifica otro corte")
+            return saved
+        previous = _series(query, "review_outcome", task)
+        for old in previous:
+            if old["channel"] == channel and any(item[k] < old[k] for k in
+                    ("visits", "paid_orders", "refunded_orders", "costs_cents")):
+                raise Refused("El acumulado retrocede")
+        item.update(sequence=len(previous)+1, recorded_at=now().isoformat())
+        _save(query, "review_outcome", key, item)
+        return item
+
+
+def _inputs(query, task, context):
+    notes = _series(query, "review_note", task)
+    for note in notes:
+        note["applicable"] = note["kind"] in policy.ISSUES or note["context"] == context
+    snapshots = sorted(_series(query, "review_outcome", task), key=lambda x: x["sequence"])
+    return notes, list({row["channel"]: row for row in snapshots}.values())
+
+
+def _fingerprint(context, product, notes, snapshots):
+    return _digest([policy.POLICY, context, product, notes, snapshots])
+
+
+def check_handoff(query, scope):
+    """Existing manual authorizations still apply. Review can veto, never grant one."""
+    digest = scope["sha256"]
+    versions = studio._versions(query)
+    for item in versions:
+        if digest == item["archive_sha256"] or any(
+                entry["sha256"] == digest for entry in item["files"].values()):
+            raise Refused("Review solo admite el candidato completo")
+        if digest != item["candidate_sha256"]:
+            continue
+        if scope["dossier_id"] != item["dossier_id"] or any(
+                other["product_id"] == item["product_id"] and other["version"] > item["version"]
+                for other in versions):
+            raise Refused("Versión o dosier de Review incorrecto")
+        task = item["review_id"]
+        report = _latest(query, task)
+        context = _context(research._build(BoundMemory(query), item["dossier_id"], query))
+        product = {k: v for k, v in item.items() if k != "turn_hash"}
+        expected = _fingerprint(context, product, *_inputs(query, task, context))
+        if not report or not report["approved"] or report["fingerprint"] != expected:
+            raise Refused("Falta dictamen favorable vigente de Review")
+
+
+def run(memory, task, turn=None, *, actor="simulation"):
+    _actor(memory, actor)
+    with memory.transaction() as query:
+        memory.require_running(query)
+        db = BoundMemory(query)
+        job, domain, product, original = _subject(db, task)
+        previous = _latest(query, task)
+        if not previous and (job["state"] != "claimed" or job["interrupted"] or job["claim_id"] != turn):
+            raise Refused("Reclama el turno de Review vigente")
+        current = research._build(db, original["dossier_id"], query)
+        context = _context(current)
+        notes, snapshots = _inputs(query, task, context)
+        fingerprint = _fingerprint(context, product, notes, snapshots)
+        if previous and previous["fingerprint"] == fingerprint:
+            return previous
+        technical = _technical(db, query, product, original)
+        latest = research._persist(query, current)
+        version = product["version"] if product else None
+        verdict = policy.evaluate(domain, latest, technical, notes, snapshots, version)
+        revision = previous["revision"] + 1 if previous else 1
+        key = _digest(task) + "-" + _digest([revision, fingerprint])
+        result = dict(verdict, id=key, revision=revision, task=task, policy=policy.POLICY,
+                      domain=domain, product_id=product["product_id"] if product else None,
+                      version=version, technical=technical, operator_evidence=notes,
+                      dossier_id=latest["dossier_id"], original_research=original["report_id"],
+                      research_id=latest["report_id"], fingerprint=fingerprint,
+                      recorded_at=now().isoformat(), actor=actor)
+        _save(query, "review_report", key, result)
+        if not previous:
+            tasks.update(db, task, turn, "done", key)
+        return result
+
+
+def command(memory, instruction, actor="simulation"):
+    head, _, note = instruction.partition("|")
+    args = head.split()
+    if not args or args == ["help"]:
+        return HELP
+    if args[0] == "note" and len(args) == 4:
+        return record(memory, *args[1:], note.strip(), actor=actor)
+    if args[0] == "outcomes" and len(args) == 9 and all(
+            re.fullmatch(r"[0-9]{1,10}", x) for x in args[3:8]):
+        return outcomes(memory, args[1], args[2], *map(int, args[3:8]), args[8], actor=actor)
+    if args[0] == "run" and len(args) in (2, 3):
+        return run(memory, *args[1:], actor=actor)
+    if len(args) == 2:
+        with memory.transaction() as query:
+            if args[0] == "history":
+                return [{k: r[k] for k in ("id", "revision", "decision", "score", "recorded_at")}
+                        for r in _series(query, "review_report", args[1])]
+            if args[0] == "show":
+                data = _get(query, "review_report", args[1])
+                if data:
+                    return data
+    raise Refused("Usa /audit help")
+
+
+def summary(result):
+    labels = {"rejected": "Rechazado", "research": "Investigar", "improve": "Requiere mejoras",
+              "approved": "Aprobado", "priority": "Prioridad máxima", "blocked": "Bloqueado"}
+    title = (f"{result['product_id']} v{result['version']}" if result["product_id"]
+             else result["domain"] + " · " + result["dossier_id"])
+    names = ("Demanda", "Calidad", "Rentabilidad", "Diferenciación", "Comercialización", "Uso")
+    lines = [title, f"{labels[result['decision']]} · {result['score']}/100 · Sin permiso de publicación"]
+    lines.extend(f"{label} {result['points'][k]}/{v}"
+                 for label, (k, v) in zip(names, policy.WEIGHTS.items()))
+    if result["blocks"]:
+        lines.append("Bloqueos · " + ", ".join(result["blocks"] + result["missing_domain_checks"]))
+    lines.extend(result["technical"]["defects"] + result["actions"])
+    if result["request_correction"]:
+        lines.append("Corrección solicitada a Studio.")
+    lines.append("/audit show " + result["id"])
+    return "\n".join(lines)
