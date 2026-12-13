@@ -20,6 +20,10 @@ class MemoryContract:
     def test_shop_read_only_sync(self):
         from bodive import shop, store_watch
         telegram = Mock()
+        legacy = dict(id="p1", name="Test", published=True, price=dict(currency="USD", minor=1200))
+        with self.memory.transaction() as query:
+            self.memory.audit(query, "store_watch_snapshot",
+                              snapshot=dict(limited=False, returned=1, rows=[legacy]))
         telegram.http.request.side_effect = [
             {"success": True, "products": [{"id": "p1", "name": "Test", "published": True,
                                            "currency": "USD", "price": 1200, "files": []}]},
@@ -40,6 +44,29 @@ class MemoryContract:
             self.assertTrue(all("method" not in c.kwargs for c in telegram.http.request.call_args_list))
         else:
             telegram.http.request.assert_not_called()
+
+    def test_resume_sales_after_catalog_interruption(self):
+        from bodive import shop, store_watch
+        from bodive.memory import now
+        from datetime import timedelta
+        with self.memory.transaction() as query:
+            self.memory.audit(query, "store_sync_attempt")
+            self.memory.audit(query, "store_watch_outcome", status="correcto")
+        with patch("bodive.store_watch.now", return_value=now()+timedelta(minutes=3)):
+            store_watch.setting(self.memory, False)
+            self.assertFalse(store_watch.claim(self.memory))
+            store_watch.setting(self.memory, True)
+            if self.memory.mode == "live":
+                telegram = Mock()
+                telegram.http.request.return_value = {"success": True, "sales": []}
+                with patch.dict(os.environ, GUMROAD_ACCESS_TOKEN="fixture"):
+                    self.assertTrue(store_watch.run(self.memory, telegram))
+                telegram.http.request.assert_called_once()
+                self.assertEqual(telegram.http.request.call_args.args[1], "https://api.gumroad.com/v2/sales")
+                self.assertEqual(shop.report(self.memory)["sales_status"], "complete")
+            else:
+                self.assertEqual(store_watch.claim(self.memory), "sales")
+            self.assertFalse(store_watch.claim(self.memory))
 
     def test_studio_serial_commit_and_recovery(self):
         from bodive import research, studio
