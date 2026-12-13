@@ -68,6 +68,37 @@ class MemoryContract:
                 self.assertEqual(store_watch.claim(self.memory), "sales")
             self.assertFalse(store_watch.claim(self.memory))
 
+    def test_marketing_practice_pilot(self):
+        from bodive import campaigns, research, review, review_policy, studio
+        from bodive.memory import now
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        key = director.plan(self.memory, "Practice workbook", 900, 200, 0)
+        research.command(self.memory, f"brief {key} digital low 900 200 500 "
+                         "| Compare two methods | Tutors | Website | Test learning | Short drills")
+        for site, kind in (("one","need"), ("two","need"), ("three","intent")):
+            research.command(self.memory, f"source {key} {kind} {now().date()} https://{site}.example/help | Fixture")
+        director.command(self.memory, "research " + key)
+        r = tasks.claim(self.memory, "research")
+        tasks.update(self.memory, r["id"], r["claim_id"], "done", "References checked")
+        studio.order(self.memory, key)
+        j = tasks.claim(self.memory, "studio")
+        args = (self.memory, j["id"], j["claim_id"])
+        studio.prototype(*args)
+        studio.build(*args)
+        job = tasks.claim(self.memory, "review")
+        for kind in sorted(review_policy.ATTESTATIONS):
+            review.record(self.memory, job["id"], kind, "ref-fixture-"+kind, "Isolated fixture", actor=actor)
+        self.assertTrue(review.run(self.memory, job["id"], job["claim_id"], actor=actor)["approved"])
+        instruction = f"plan {job['id']} website example"
+        with ThreadPoolExecutor(2) as pool:
+            one, two = pool.map(lambda _: campaigns.command(self.memory, instruction, actor), range(2))
+        self.assertEqual(one, two)
+        view = campaigns.command(self.memory, "show " + one["id"], actor)
+        self.assertEqual(view["audience"], "Tutors")
+        self.assertIn("Markdown", view["copy"])
+        self.assertIsNone(view["metrics"])
+        self.assertEqual(self.memory.report()["committed_cents"], 0)
+
     def test_studio_serial_commit_and_recovery(self):
         from bodive import research, studio
         from bodive.memory import now

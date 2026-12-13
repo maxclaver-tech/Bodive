@@ -5,6 +5,8 @@ from .budget_product import TOPIC
 
 def campaign(memory, identifier, language, start):
     memory.check_running()
+    if memory.mode == "live":
+        raise Refused("Usa /marketing plan con la versión aprobada por Review")
     if language not in {"es", "en"}:
         raise Refused("Unsupported campaign language")
     try:

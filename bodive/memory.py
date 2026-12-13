@@ -14,6 +14,7 @@ RESEARCH_LIMITS = {"market": 30, "catalog": 20, "daily": 4}
 MANUAL_KINDS = {"publish", "advertise", "expense"}
 STORE_VISIBILITY = "gumroad_visibility"
 STORE_DASHBOARD = "gumroad_dashboard"
+ORGANIC_PLACEMENT = "organic_placement"
 
 
 class Refused(ValueError):
@@ -236,6 +237,8 @@ class Memory:
             from .tasks import check_assignment
             check_assignment(query, identifier, timestamp.isoformat())
             payload = json.loads(row["payload"])
+            if payload.get("purpose") == ORGANIC_PLACEMENT:
+                raise Refused("Usa /marketing handoff para revalidar Review y la ficha")
             is_store_visibility = row["kind"] == "publish" and payload.get("purpose") == STORE_VISIBILITY
             if store_visibility != is_store_visibility:
                 raise Refused("Use the Gumroad visibility execution command for this approval")
@@ -541,7 +544,8 @@ class Memory:
             return {"topic": dossier["evidence"]["topic"], "cost_cents":costs,
                     "reserved_cents":held, "completed_chapters":sorted(completed)}
 
-    def finish(self, identifier, cents, reference, actor=None, *, manual_cost=False, dashboard_checked=False):
+    def finish(self, identifier, cents, reference, actor=None, *, manual_cost=False, dashboard_checked=False,
+               marketing_checked=False):
         with self.transaction() as query:
             row = query("select * from approvals where id=? and status='claimed'", identifier).fetchone()
             if row is None or type(cents) is not int or not 0 <= cents <= row["max_cents"]:
@@ -551,6 +555,9 @@ class Memory:
             if (row["kind"] == "publish" and json.loads(row["payload"]).get("purpose") == STORE_DASHBOARD
                     and not dashboard_checked and not reference.startswith("void:")):
                 raise Refused("Usa /storecheck para comprobar la operación de panel")
+            if (row["kind"] == "publish" and json.loads(row["payload"]).get("purpose") == ORGANIC_PLACEMENT
+                    and not marketing_checked and not reference.startswith("void:")):
+                raise Refused("Usa /marketing posted para registrar la publicación")
             if manual_cost:
                 from .settlements import operator
                 operator(self, actor or "")

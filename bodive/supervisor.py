@@ -3,7 +3,7 @@
 import json
 import re
 
-from .memory import MANUAL_KINDS, Refused, STORE_DASHBOARD, STORE_VISIBILITY, canonical
+from .memory import MANUAL_KINDS, ORGANIC_PLACEMENT, Refused, STORE_DASHBOARD, STORE_VISIBILITY, canonical
 from .store import PRODUCT_ID
 
 ID = r"[0-9a-f]{32}"
@@ -27,6 +27,12 @@ def notify(memory, telegram, identifier):
     if payload.get("purpose") == "finance_cost":
         summary += (f"\n{payload['department']} · {payload['category']} · {payload['units']} unidades"
                     f"\nDosier · {payload['dossier_id'] or 'compartido'}\n{payload['instructions']}")
+    if payload.get("purpose") == ORGANIC_PLACEMENT:
+        summary += (f"\nUna publicación manual en {payload['placement']} · sin contacto ni gasto"
+                    f"\n{payload['product']} v{payload['version']} · {payload['campaign']}"
+                    f"\n{payload['copy']}\n{payload['utm']}")
+        if row["status"] == "approved":
+            summary += f"\n/marketing handoff {payload['campaign']}"
     if payload.get("purpose") == STORE_VISIBILITY:
         change = "Activar venta" if payload["published"] else "Pausar venta"
         summary += f"\nGumroad · {change}\n{payload['product_name']} ({payload['product_id']})"
@@ -102,6 +108,14 @@ def on_message(memory, telegram, message):
     if text == "/stop":
         memory.stop(actor)
         telegram.send("BODIVE stopped. Pending and approved operations were cancelled.")
+        return
+    if text == "/marketing" or text.startswith("/marketing "):
+        from . import campaigns
+        result = campaigns.command(memory, text[10:].strip(), actor if memory.mode == "live" else "simulation")
+        if isinstance(result, dict) and result.get("approval") and result.get("status") == "pending":
+            notify(memory, telegram, result["approval"])
+        else:
+            telegram.send(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
         return
     if text == "/shop" or text.startswith("/shop "):
         from . import shop
@@ -542,7 +556,7 @@ def on_message(memory, telegram, message):
                 telegram.send(f"{identifier} · {row['kind']} · {row['status']}\n"
                               + json.dumps(data, ensure_ascii=False, indent=2))
         return
-    telegram.send("Comandos: /shop help, /finance help, /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /finance pending, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
+    telegram.send("Comandos: /marketing help, /shop help, /finance help, /audit help, /studio help, /research help, /director help, /buyerpackage PROPUESTA, /operations, /storereconcile, /store, /storeproducts, /storesales, /storewatch [on|off], /storeinspect PRODUCTO, /storeprice PRODUCTO UNIDADES_MENORES, /storefile PRODUCTO SHA256 ARCHIVO, /storerefund VENTA, /storehandoff ID, /storecheck ID, /storepause PRODUCTO, /storeactivate PRODUCTO, /storeapply AUTORIZACION, /storeverify AUTORIZACION, /release PROPUESTA es|en, /sales DOSIER, /finance pending, /portfolio, /launchkit PROPUESTA, /feedback PROPUESTA [TOTAL INTERESADOS NOTA], /prototype PROPUESTA, /proposal DOSIER, /validation PROPUESTA, /decision DOSIER [PRECIO COSTE_UNITARIO FIJO en céntimos], /quota, /competitors DOSIER books|etsy [TEMA], /prices DOSIER books|etsy, /daily, /daily on, /daily off, /discover, /opportunities, /shortlist BUSQUEDA N, /scan DOSIER, /signals DOSIER, /market DOSIER, /evidence DOSIER competitor|interest|purchase URL NOTA, /pending, /reconcile ID CENTIMOS RECIBO CONFIRMO, /hosting CENTIMOS RECIBO CONFIRMO, /product DOSIER, /pdf ID, /plan TEMA, /run ID, /notify ID, /chapter DOSIER 1-6, /assemble DOSIER ID1 ID2 ID3 ID4 ID5 ID6, "
                   "/dossier ID, /review ID, /approve ID DIGEST, /reject ID DIGEST, "
                   "/claim ID, /ready ID, /result ID, /budget, /stop")
 

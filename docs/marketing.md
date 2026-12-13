@@ -1,27 +1,24 @@
-# Organic marketing
+# Marketing orgánico · fase 8
 
-Run `bodive campaign-preview DOSSIER es YYYY-MM-DD` (or `en`) to generate three private draft posts across seven days for the supported budget spreadsheet. Dates are proposed only; no scheduler or external account is invoked. Metrics remain unknown, cost is zero, and separate human review and authorization are required before any external use. No claims of actual sales or demand. Other topics are refused until reviewed templates exist.
+Usar el supervisor privado. Cada comando de esta página empieza por `/marketing`. Ayuda en `/marketing help`. La aplicación solo prepara material y registra comprobaciones. No envía mensajes comerciales, programa publicaciones, compra publicidad, abre enlaces ni crea cuentas.
 
-## Client profitability pilot
+## Un piloto cada vez
 
-Generate a private workbook with `bodive catalog-preview client_profitability REVIEW.xlsx`.
-The example row covers the difference between work value, invoicing and collections.
-Test the spreadsheet in an application that recalculates formulas before handoff.
+1. `pilot` presenta el diseño neutro. `eligible` consulta versiones de Studio con dictamen favorable vigente. Si está vacío, detener la preparación por producto. La publicación de una ficha antigua no equivale a un dictamen. No copiar visitas entre versiones.
+2. `channels TAREA_REVIEW` ordena dos opciones gratuitas. Perfil propio de LinkedIn y web propia si existe. La mención en Research y un clic histórico solo orientan el orden. Una prueba con cobro atribuido pesa más. No asumir que una cuenta, web o audiencia está disponible. Quedan fuera mensajes privados, directorios, grupos y anuncios.
+3. `plan TAREA_REVIEW linkedin example` o sustituir canal por `website` y enfoque por `question`. Una versión por producto, dos pilotos abiertos como máximo. `list` y `show ID` recuperan el borrador, público, problema, hipótesis, objetivo, coste, fuentes, resultados y sugerencias de título, descripción y vista previa. El contenido en inglés se basa en los archivos comprobados. Revisar adecuación al público e idioma antes de proponerlo. Para cambiar la ficha se necesita una autorización independiente en [Gumroad](gumroad.md).
+4. `link ID URL_FICHA` genera una propuesta determinista. Con autorización específica para crear el enlace, registrar una sola URL exclusiva para ese producto en [Analytics → Links](https://gumroad.com/dashboard/utm_links) con los tres parámetros propuestos. No abrirla para probarla. Contrastar el enlace largo exacto del panel. Si falta el destino en el catálogo, no entregar. La ficha debe estar publicada, con precio confirmado y una descarga cuyo SHA-256 cotejado con `/shop file` sea el del candidato aprobado. Máximo 26 horas para la lectura y siete días para la prueba de descarga.
+5. `request ID PRODUCTO_GUMROAD URL_UTM ref-PRUEBA CONFIRMO` declara haber verificado enlace y destino. Solicita permiso para un único texto en el canal propio indicado. Referencias privadas de 6 a 80 caracteres tras ref-, sin datos de compradores. Usar `/review AUTORIZACIÓN` para leer el alcance completo. Ventana de aprobación de 24 horas. La autorización del producto, del enlace y del mensaje son independientes.
+6. Solo tras aprobación expresa, `handoff ID` revalida la versión y entrega el texto una vez. Una entrega por canal cada siete días. Verificar el canal y las condiciones antes de actuar. Tras publicación manual comprobada, `posted ID ref-PRUEBA CONFIRMO`. Si la situación es incierta, comprobar el panel antes de repetir. La referencia void queda reservada a la confirmación de que no hubo publicación.
 
-Use distinct links for owned traffic, approved community posts and opt-in messages after
-authorization. Keep placements, dates and links in a private campaign log. Each link
-should have a stable source identifier supported by the checkout provider.
+## Medición sin mezclar fuentes
 
-Use `bodive pilot-metrics metrics.json` with aggregated counts for a single dated cohort.
-Supply a channel only when its counts can be established from attribution and verified
-order records. Use null for checkout starts when the provider doesn't report it. Keep the purchaser details and payment records outside the metrics input.
+- En días 2, 7 y 14, usar `metrics ID AAAA-MM-DD CLICS VISTAS|- INICIOS|- PEDIDOS DEVUELTOS ref-CORTE CONFIRMO`. Fecha de cierre UTC. Tomar acumulados de la misma cohorte desde la publicación. Un corte posterior sustituye al anterior en los cálculos. Las referencias nuevas preservan el historial. No introducir totales generales como atribuidos. Dejar las vistas e inicios desconocidos con guion. No registrar pedidos ni devoluciones sin contrastarlos.
+- Según la [guía de Gumroad](https://gumroad.com/help/article/74-the-analytics-dashboard), la atribución de compra dura siete días desde el clic. La primera evaluación a 14 días permite madurar la primera semana. Si siguen entrando clics, tratar el extremo reciente como provisional. No sumar clics a vistas. Conversión declarada = pedidos / clics únicos. Retenida = (pedidos menos devueltos) / clics únicos. Sin clics se desconoce.
+- `match ID VENTA ref-PRUEBA CONFIRMO` exige atribución comprobada por el propietario y una venta liquidada en [Finance](reconciliation.md) con el mismo producto y versión, observada después de publicar. Si solo se dispone de agregados, omitirlo. No se asigna un pedido por proximidad temporal. Cada pedido se vincula una vez. El neto de versión incluye todos los canales. No sumarlo entre campañas. Marketing no crea asientos.
+- `compare TAREA_REVIEW` muestra los últimos cortes y diferencias en puntos porcentuales cuando coinciden ficha y público, cambia un solo factor y ambos tienen al menos 100 clics y plazo suficiente. Son hipótesis de mejora. Investigar alcance, coherencia entre mensaje y ficha, fricción de pago o devoluciones según la etapa observada. No inferir el motivo de abandono de una persona.
+- `close ID` archiva el piloto tras la decisión o cancela una solicitud sin usar. Esperar a resolver atribuciones antes de cerrar. Sin ventas retenidas al cierre, retirar esa variante. Con dos variantes retiradas o alertas, pausar el canal para esa versión. No repetir automáticamente. Revalidar en Review tras cambios en Research o Finance.
 
-```json
-[
-  {"channel": "owned", "visits": 20, "checkout_starts": 4, "paid_orders": 3, "refunded_orders": 1}
-]
-```
+## Simulación
 
-The numbers above are synthetic. The report computes retained orders and retained
-conversion per channel. It doesn't write revenue to the ledger. Revenue still follows
-the existing reconciliation and approval process.
+`python3.12 -m bodive.cli marketing pilot` y `marketing eligible` funcionan en SQLite aislado. La prueba `test_marketing_practice_pilot` recorre Research, Director, Studio y Review con un ejemplo sintético antes de crear un único borrador sin observaciones. Nunca importar esas evidencias en producción. La previsualización histórica `campaign-preview` se conserva en simulación. `pilot-metrics` sigue admitiendo agregados por cohorte para análisis local.

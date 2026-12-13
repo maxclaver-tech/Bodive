@@ -62,8 +62,12 @@ def report(memory):
             return result
         result["alerts"] = sync.issues(snapshot)
         evidence = {}
+        result["previous_links"] = []
         for record in query("select detail from events where name='shop_dashboard' order by created_at"):
             data = json.loads(record["detail"])
+            if data.get("kind") == "utm_history":
+                result["previous_links"].append(data)
+                continue
             key = data["product"], data["kind"]
             if data.get("end", "") >= evidence.get(key, {}).get("end", ""):
                 evidence[key] = data
