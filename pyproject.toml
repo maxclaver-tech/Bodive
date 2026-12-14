@@ -19,4 +19,4 @@ bodive = "bodive.cli:main"
 include = ["bodive*"]
 
 [tool.setuptools.package-data]
-bodive = ["schema.sql", "studio_rate.html"]
+bodive = ["schema.sql", "studio_rate.html", "market_library.json"]

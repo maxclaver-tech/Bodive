@@ -187,6 +187,17 @@ class CampaignTests(unittest.TestCase):
         finance.command(self.m, "refund order1 850 debit1 CONFIRMO")
         self.assertFalse(company.command(self.m, "team")["target_met"])
 
+    def test_intelligence_uses_latest_channel_measurement(self):
+        from bodive import research
+        self.start()
+        self.cmd(f"metrics {self.key} {self.day} 20 18 2 1 0 ref-count01 CONFIRMO")
+        self.cmd(f"metrics {self.key} {self.day} 25 22 4 2 0 ref-count02 CONFIRMO")
+        data = research.command(self.m, "intel "+self.fixture.key)
+        self.assertEqual(len(data["behavior"]), 1)
+        item = data["behavior"][0]
+        self.assertEqual((item["funnel"]["clicks"], item["funnel"]["orders"]), (25, 2))
+        self.assertEqual((item["matched_retained"], data["finance"]["payouts"]), (0, 0))
+
     def test_cancelled_project_cannot_consume_existing_approval(self):
         from bodive import company
         self.prepare()

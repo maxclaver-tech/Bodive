@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import timedelta
 import json
 
-from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming,
+from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming, intelligence,
                research, review, settlements, strategy, studio, tasks, trading)
 from .memory import BoundMemory, Refused, now
 
@@ -17,7 +17,7 @@ HELP = """Director · coordinación interna
 /company team · /company inbox EQUIPO · /company cases · /company seen ID
 /company alerts on|off · informes y avisos privados
 Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo.\n""" + strategy.HELP
-SOURCES = ("strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
+SOURCES = ("research_signal", "strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
            "local_queue_state", "studio_version", "review_note", "review_outcome", "review_report",
            "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign",
            "trading_quote", "trading_exit", "gaming_check", "gaming_proposal", "approval_requested",
@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 14]
+    return [day, count, 15]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -68,6 +68,7 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
     if projects is None:
         projects = {}
     states = strategy.controls(q)
+    evidence = intelligence.history(q)
     pilots = strategy.campaign_signals(records, results)
     current = None
     failures = Counter(row["subject"] for row in reports.recent(q, limit=64)
@@ -86,6 +87,11 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
 
     snapshot = db.get_discovery()
     if snapshot and discovery.recent(snapshot["snapshot"]):
+        pulse = intelligence.pulse(q, snapshot)
+        if pulse["leads"]:
+            leads = [[r["topic"], r["problem"], r["urls"]] for r in pulse["leads"]]
+            add("research director", "market_alert", "discovery", 5,
+                "Nuevas consultas recurrentes · /research pulse", leads)
         rows = snapshot["snapshot"]["candidates"]
         hits = [r for r in rows if r.get("recurring") and r["status"] == "sampled"]
         hit = next((r for r in hits if "signal-"+review._digest(r["topic"]) not in jobs), None)
@@ -117,7 +123,7 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
             if linked:
                 dossiers.append(linked)
     for row in q("select detail from events where name in ('research_brief','research_source',"
-                 "'research_report','gaming_check','trading_quote') order by created_at desc,id desc limit 128"):
+                 "'research_report','research_signal','gaming_check','trading_quote') order by created_at desc,id desc limit 128"):
         dossiers.append(json.loads(row["detail"])["dossier_id"])
         if len(set(dossiers)-set(catalog)) >= WINDOW:
             break
@@ -132,11 +138,17 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
         quote = trading._latest(q, key) if study["model"] == "resale" else None
         shift = weights.get(study["hypotheses"]["customer"].casefold(), 0)
         penalty = min(2, failures[key])
-        priority = research.adjusted_priority(study["priority"], shift - penalty)
-        reason = f"Research {study['priority']} · resultados {shift:+d} · fallos -{penalty}"
+        market = intelligence.evaluate(study, evidence[key])
+        delta = market["shift"]
+        priority = research.adjusted_priority(study["priority"], shift - penalty + delta)
+        reason = f"Research {study['priority']} · resultados {shift:+d} · fallos -{penalty} · mercado {delta:+d}"
         current = projects[key] = strategy.project(
             q, cash, study, product, quote, states.get(key, {}),
             pilots.get(product["product_id"], []) if product else [], priority)
+        current["market"] = dict(shift=delta, alerts=sorted(market["alerts"]))
+        if market["alerts"] and not current["cancelled"]:
+            add("research director", "market_alert", key, 8,
+                "Research · "+", ".join(sorted(market["alerts"]))+" · /research intel "+key, market["alerts"])
         if game and not gaming.valid(game):
             current["risks"].append("derechos caducados o revocados")
             add("gaming research", "hold", key, 9, "derechos caducados o revocados", game["id"])
@@ -240,6 +252,8 @@ def _claim(db, job):
 
 def _execute(db, q, action):
     kind, key = action["action"], action["subject"]
+    if kind == "market_alert":
+        return "owner", action["reason"]
     if kind == "shortlist":
         detail = db.get_discovery(key)
         row = next(r for r in detail["snapshot"]["candidates"] if r["topic"] == action["reason"])

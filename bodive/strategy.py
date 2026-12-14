@@ -74,7 +74,7 @@ def campaign_signals(records, results):
     for row in records.values():
         result = results[row["id"]]
         signals.setdefault(row["product_id"], []).append({
-            k: result[k] for k in ("id", "state", "action", "advice", "mature", "metrics", "matched_retained")})
+            k: result[k] for k in ("id", "channel", "state", "action", "advice", "mature", "metrics", "matched_retained")})
     return signals
 
 
@@ -141,7 +141,7 @@ def route(item, action):
             return False
         action.update(priority=item["priority"], impact_cents=item["impact_cents"])
         action["reason"] += f" · escenario adverso {item['impact_cents']} céntimos"
-    if kind != "learn":
+    if kind not in {"learn", "market_alert"}:
         item["next_step"] = action["reason"] if kind == "hold" else kind
     return True
 

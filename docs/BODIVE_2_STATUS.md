@@ -1,4 +1,13 @@
-# BODIVE | Fase 14 · Dirección estratégica
+# BODIVE | Fase 15 · Inteligencia comercial y competitiva
+
+14 de diciembre de 2026. Base [PR #51](https://github.com/maxclaver-tech/Bodive/pull/51), commit `9e27896`. [Guía de Research](intelligence.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Research compara evidencias por dosier, fechas, evolución, segmentos, regiones, canales, riesgos y caja. Director recibe alertas y ajusta prioridades en su ciclo existente. Sin infraestructura adicional ni consultas de pago.
+- **Piloto**. Trece referencias públicas en tres fichas de confianza baja. Studio debe demostrar la utilidad de la distinción entre horas pactadas y revisiones. Trading sigue bloqueado por condiciones de redistribución. Gaming tiene alternativas comerciales y carece de intención de compra suficiente.
+- **Validación local**. 267 pruebas superadas, incluidas las 252 anteriores. Archivo y avisos únicos en ejecución concurrente con SQLite y PostgreSQL desechable. Se comprobó también la carga de las tres fichas desde el paquete instalado.
+- Las capturas diarias de los días 13 y 14 cubrieron cuatro temas cada una, sin recurrencia detectada. La estacionalidad, las alertas de cambios y la comparación con compras se validaron en simulación. No inferir mercados rentables, ventas o autorizaciones de los ensayos.
+
+## Historial de fase 14 · Dirección estratégica
 
 14 de diciembre de 2026. Base [PR #50](https://github.com/maxclaver-tech/Bodive/pull/50), commit `33d9cf7`. [Cuadro y reglas](strategy.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 
