@@ -1,0 +1,140 @@
+{
+  "studio": {
+    "product": "Monthly Client Profitability Tracker",
+    "checked": "2026-12-14",
+    "relevance": "Validar utilidad antes de invertir en la plantilla existente",
+    "hypothesis": "Cuantificar el impacto de revisiones fuera de alcance puede ayudar a renegociar cuotas mensuales.",
+    "limitations": "Un testimonio de redes sociales, dos ofertas en dólares y una población histórica amplia. Se desconoce la disposición a pagar.",
+    "confidence": "low",
+    "decision": "Probar el flujo de revisiones con el ejemplo interno. Mantener el precio autorizado de 12 USD sin modificar la tienda.",
+    "sources": [
+      {
+        "kind": "need",
+        "observed": "2026-10-21",
+        "url": "https://www.reddit.com/r/socialmedia/comments/1xbrfkt/i_tracked_my_hours_for_3_months_my_900_retainer",
+        "note": "Un gestor describe horas adicionales y pérdida de tarifa efectiva en una cuota mensual."
+      },
+      {
+        "kind": "offer",
+        "observed": "2026-12-14",
+        "url": "https://productivesheets.com/templates/time-and-rate-tracker",
+        "note": "Productive Sheets mide la tarifa efectiva por proyecto.",
+        "currency": "$",
+        "price_cents": 999,
+        "coverage": "unknown"
+      },
+      {
+        "kind": "offer",
+        "observed": "2026-12-14",
+        "url": "https://wedgepress.com/p/client-profitability-tracker-for-freelancers-google-sheets-and-excel",
+        "note": "Wedge Press ordena clientes por rendimiento e incluye costes directos.",
+        "currency": "$",
+        "price_cents": 1900,
+        "coverage": "unknown"
+      },
+      {
+        "kind": "population",
+        "observed": "2024-11-08",
+        "url": "https://www.bls.gov/news.release/archives/conemp_11082024.pdf",
+        "note": "BLS, publicación de noviembre de 2024. Contratistas independientes en EE. UU. en julio de 2023, ocupación principal. Base amplia, no clientes.",
+        "region": "US",
+        "series": "contractors",
+        "value": 11900000
+      }
+    ]
+  },
+  "trading": {
+    "product": "Someka Freelance Invoice Excel Template",
+    "checked": "2026-12-14",
+    "relevance": "Examinar distribución legítima de un complemento de facturación",
+    "hypothesis": "Un recurso compatible podría completar el seguimiento de rentabilidad si existen derechos y margen.",
+    "limitations": "Sin contrato de distribución, precio mayorista ni demanda propia acreditada. El precio minorista no permite estimar el coste de reventa.",
+    "confidence": "low",
+    "decision": "Bloquear. No adquirir ni distribuir. Revisar únicamente ante documentación nueva.",
+    "sources": [
+      {
+        "kind": "supplier",
+        "observed": "2026-12-14",
+        "url": "https://www.someka.net/products/freelance-invoice-excel-template",
+        "note": "El proveedor ofrece una hoja de facturación freelance."
+      },
+      {
+        "kind": "denied",
+        "observed": "2026-12-14",
+        "url": "https://www.someka.net/terms-and-conditions",
+        "note": "Las condiciones exigen permiso escrito para revender. No consta ese permiso en el piloto."
+      }
+    ]
+  },
+  "gaming": {
+    "product": "Registro de procedencia de recursos de juego",
+    "checked": "2026-12-14",
+    "relevance": "Comprobar si una herramienta propia para desarrolladores cubre una necesidad",
+    "hypothesis": "Una lista de verificación para créditos podría reducir omisiones antes de entregar un juego.",
+    "limitations": "Una consulta de comunidad y dos ofertas de un mismo canal. No se acreditan ventas. La fecha del testimonio es de observación.",
+    "confidence": "low",
+    "decision": "Aplazar fabricación. Contrastar la ventaja frente a herramientas que ya automatizan la revisión. Mantener el veto anterior de Review.",
+    "sources": [
+      {
+        "kind": "need",
+        "observed": "2026-12-13",
+        "url": "https://www.reddit.com/r/gamedev/comments/1sf00rq/how_do_you_track_all_third_party_assets_used",
+        "note": "Una consulta describe cómo mantener el registro de activos de terceros en hojas de cálculo."
+      },
+      {
+        "kind": "offer",
+        "observed": "2026-12-14",
+        "url": "https://robertuskin.itch.io/credits-ledger",
+        "note": "Credits Ledger anuncia revisión de archivos y exportación de créditos. Precio mínimo.",
+        "currency": "EUR",
+        "price_cents": 700,
+        "coverage": "covers"
+      },
+      {
+        "kind": "offer",
+        "observed": "2026-12-14",
+        "url": "https://knit-of-shadows.itch.io/indie-game-asset-license-source-tracker",
+        "note": "Plantilla Excel para registrar licencias y procedencia. Precio mínimo.",
+        "currency": "USD",
+        "price_cents": 1200,
+        "coverage": "covers"
+      },
+      {
+        "kind": "barrier",
+        "observed": "2026-12-14",
+        "url": "https://docs.godotengine.org/en/stable/about/complying_with_licenses.html",
+        "note": "Godot documenta avisos de activos externos. Comprobar procedencia y condiciones de cada recurso.",
+        "region": "ZZ",
+        "series": "godot",
+        "value": "-"
+      },
+      {
+        "kind": "channel",
+        "observed": "2026-12-14",
+        "url": "https://itch.io/docs/legal/terms",
+        "note": "Condiciones del canal consultado. No se presupone permiso de distribución.",
+        "region": "ZZ",
+        "series": "itch",
+        "value": "-"
+      },
+      {
+        "kind": "channel",
+        "observed": "2026-12-14",
+        "url": "https://itch.io/docs/creators/quality-guidelines",
+        "note": "Directrices de calidad del canal consultado.",
+        "region": "ZZ",
+        "series": "itch.quality",
+        "value": "-"
+      },
+      {
+        "kind": "channel",
+        "observed": "2026-12-14",
+        "url": "https://itch.io/docs/creators/payments",
+        "note": "Condiciones de cobro que deben contrastarse antes de calcular margen.",
+        "region": "ZZ",
+        "series": "itch.payments",
+        "value": "-"
+      }
+    ]
+  }
+}

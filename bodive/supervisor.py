@@ -160,7 +160,10 @@ def on_message(memory, telegram, message):
         return
     if text == "/research" or text.startswith("/research "):
         from . import research
-        result = research.command(memory, text[9:].strip(), telegram.http)
+        instruction = text[9:].strip()
+        if instruction.split()[:1] == ["archive"] and len(instruction.split()) == 2:
+            instruction += " 1"
+        result = research.command(memory, instruction, telegram.http)
         telegram.send(research.format_response(result))
         return
     if text == "/director" or text.startswith("/director "):

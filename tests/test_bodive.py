@@ -98,6 +98,26 @@ class MemoryContract:
             self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
             self.assertEqual(q("select count(*) as n from ledger").fetchone()["n"], 0)
 
+    def test_intelligence_single_snapshot_and_alert(self):
+        from bodive import company, research
+        from bodive.memory import now
+        from test_company import study, drain
+        key = study(self.memory)
+        instruction = f"signal {key} barrier {now().date()} ZZ compliance - https://portal.example/terms | Review terms"
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _: research.command(self.memory, instruction), range(2)))
+            reports = list(pool.map(lambda _: research.command(self.memory, "intel "+key), range(2)))
+        self.assertEqual(reports[0], reports[1])
+        self.assertEqual(reports[0]["market"]["shift"], -2)
+        drain(self.memory)
+        with self.memory.transaction() as q:
+            for name in ("research_intel", "research_signal"):
+                self.assertEqual(len(finance._events(q, name)), 1)
+            alerts = [r for r in finance._events(q, "team_case") if r["source"] == "market_alert"]
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(alerts[0]["authorized_cents"], 0)
+            self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
+
     def test_strategy_competition_and_reassignment(self):
         from bodive import company, studio
         from test_strategy import project

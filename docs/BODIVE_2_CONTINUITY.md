@@ -2,11 +2,17 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Fase 15 · Inteligencia comercial
+
+Abrir [Research avanzado](intelligence.md). Consultar `/research pulse`, `/research library`, `/company cases` y la cartera de Director. Para dosieres con ficha, reutilizar la huella de `/research intel DOSIER` mediante `/research archive HUELLA`. Revisar las fuentes en `refresh`. Consultar como máximo cinco alternativas por comparación. Las tres fichas públicas son referencias, sin altas automáticas ni permisos de distribución.
+
+En producción contrastar el commit con Render, una comprobación automática y la señal 15 de `company_cycle`. Sin nuevos datos no se espera actividad adicional. El pulso utiliza las muestras gratuitas ya guardadas. Los datos sobre segmentos, versiones, población y series requieren evidencia aportada. Conservar los bloqueos de Review y Finance y mantener las pruebas en bases separadas.
+
 ## Fase 14 · Dirección de cartera
 
 Abrir [la guía de Director](strategy.md) y consultar `/company board`, `/company portfolio` y `/company pending`. Revisar el ID completo con `/company portfolio DOSIER` antes de actuar. Priorizar la conciliación y la evidencia comercial. Una reserva no acredita un gasto y el contador de la tienda no demuestra beneficio. Los supuestos de objetivos y sensibilidad se calibrarán con datos reales.
 
-Tras desplegar, contrastar SHA activo, comprobación automática y último `company_cycle` con señal de versión 14 y referencia `strategy_id`. La cartera usa los eventos `strategy_plan` y `strategy_control` en la base existente. Una pasada sin novedades puede devolver cero decisiones. No repetir el piloto en producción.
+La fase 14 introdujo la referencia `strategy_id` en `company_cycle`. La cartera usa los eventos `strategy_plan` y `strategy_control` en la base existente. Una pasada sin novedades puede devolver cero decisiones. No repetir el piloto en producción.
 
 ## Colaboración de fase 13
 

@@ -291,8 +291,11 @@ def adjusted_priority(priority, shift):
 def command(memory, instruction, http=None):
     main, *fields = (s.strip() for s in instruction.split("|"))
     args = main.split()
+    from . import intelligence
     if not args or args == ["help"]:
-        return HELP
+        return HELP + "\n" + intelligence.HELP
+    if args[0] in {"intel", "signal", "archive", "compare", "library", "pulse"}:
+        return intelligence.command(memory, args, fields)
     if args == ["rank"] and not fields:
         return rank(memory)
     if len(args) < 2 or not re.fullmatch("[0-9a-f]{32}", args[1]):
@@ -316,6 +319,9 @@ def format_response(data):
     if isinstance(data, list):
         return "\n".join(f"P{r.get('effective_priority', r['priority'])} · {r['product']} · {r['confidence']} · {r['decision']}\n"
                          f"{r['dossier_id']}" for r in data[:20]) or "Sin informes vigentes de hoy. Usa /research report ID"
+    if data.get("schema"):
+        from . import intelligence
+        return intelligence.summary(data)
     h, e, demand = data["hypotheses"], data["estimates"], data["demand"]
     trend = demand["trend"]
     lines = [f"Research · {data['product']} · {data['as_of']} · P{data['priority']}/9",
