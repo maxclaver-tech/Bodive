@@ -17,8 +17,9 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 11. Coordinación | [Director por eventos](company.md), memoria compartida y por departamento, prioridades según resultados, recuperación, informes y avisos de autorización. |
 | 12. Certificación | [Verificación de los ocho equipos y las 17 pruebas](BODIVE_2_STATUS.md), recuperación aislada y [mantenimiento](BODIVE_2_CONTINUITY.md). |
 | 13. Colaboración | [Mensajes, delegación y arbitraje](company.md) sobre la cola existente. Dos líneas de trabajo, control de duplicados, recuperación y evaluación colectiva probados en aislamiento. |
+| 14. Dirección estratégica | [Cartera, objetivos, escenarios, cancelación y cuadro de mando](strategy.md). Priorización y reasignación probadas con tres proyectos simultáneos. |
 
-## Operación supervisada tras la fase 13
+## Operación supervisada tras la fase 14
 
 1. Mantener el servicio existente y confirmar versión, ejecución, salud y copias. La restauración sintética se probó. Falta acreditar la disponibilidad de una copia de producción.
 2. Conciliar las reservas históricas y facturas de infraestructura antes de tomar decisiones de inversión. No deducir saldo ni rentabilidad de la ausencia de asientos.

@@ -2,6 +2,12 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Fase 14 · Dirección de cartera
+
+Abrir [la guía de Director](strategy.md) y consultar `/company board`, `/company portfolio` y `/company pending`. Revisar el ID completo con `/company portfolio DOSIER` antes de actuar. Priorizar la conciliación y la evidencia comercial. Una reserva no acredita un gasto y el contador de la tienda no demuestra beneficio. Los supuestos de objetivos y sensibilidad se calibrarán con datos reales.
+
+Tras desplegar, contrastar SHA activo, comprobación automática y último `company_cycle` con señal de versión 14 y referencia `strategy_id`. La cartera usa los eventos `strategy_plan` y `strategy_control` en la base existente. Una pasada sin novedades puede devolver cero decisiones. No repetir el piloto en producción.
+
 ## Colaboración de fase 13
 
 Partir de la [certificación anterior y la prueba de cooperación](BODIVE_2_STATUS.md). Consultar `/company team`, `/company inbox director` y `/company cases` en el supervisor privado. Identificar la tarea por `subject` y consultar su versión y dependencias con `/director show ID` cuando sea una orden. Para consultas entre equipos, cruzar el campo `thread` con `key` de `/company memory`. Al leer un aviso, confirmar con `/company seen ID` únicamente si procede. La autorización se tramita por separado con `/company pending` y el flujo original. No confundir avisos sin leer con tareas abiertas.

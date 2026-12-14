@@ -73,10 +73,12 @@ def _view(query, tasks, task, timestamp):
     status, cents = _authorization(query, task, timestamp)
     waiting = [key for key in task["dependencies"] if tasks[key]["state"] != "completed"]
     expired = task["state"] == "claimed" and task["lease_until"] <= timestamp
-    return {**task, "authorization": status, "authorized_cents": cents,
+    from . import strategy
+    suspended = task["state"] == "pending" and strategy.cancelled(query, task)
+    return {**task, "project_cancelled": suspended, "authorization": status, "authorized_cents": cents,
             "waiting_for": waiting, "interrupted": expired,
             "ready": task["state"] == "pending" and not waiting
-            and status in ELIGIBLE}
+            and not suspended and status in ELIGIBLE}
 
 
 def add(memory, identifier, department, objective, priority, expected, dependencies=(), approval=None, *, binding=None):
@@ -307,7 +309,7 @@ def report(memory, identifier=None):
                 view["ready"] = view["ready"] and not stopped
                 active.append({key: view[key] for key in (
                     "id", "department", "priority", "state", "progress", "ready", "waiting_for",
-                    "authorization", "authorized_cents", "interrupted")})
+                    "authorization", "authorized_cents", "interrupted", "project_cancelled")})
         return {"stopped": stopped,
                 "budget_cents": BUDGET_CENTS, "committed_cents": committed,
                 "available_cents": BUDGET_CENTS - committed, "departments": departments,
