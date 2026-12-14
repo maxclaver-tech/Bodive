@@ -68,6 +68,36 @@ class MemoryContract:
                 self.assertEqual(store_watch.claim(self.memory), "sales")
             self.assertFalse(store_watch.claim(self.memory))
 
+    def test_concurrent_delegation_has_one_delivery_and_one_reply(self):
+        from bodive import company
+        from test_company import study
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        key = study(self.memory)
+        with ThreadPoolExecutor(2) as pool:
+            one, two = pool.map(lambda _: director.command(self.memory, "research "+key), range(2))
+            self.assertEqual(one["dispatch"], two["dispatch"])
+            claims = list(pool.map(lambda _: tasks.claim(self.memory, "research"), range(2)))
+        self.assertEqual(sum(bool(v) for v in claims), 1)
+        turn = next(v for v in claims if v)
+        tasks.update(self.memory, turn["id"], turn["claim_id"], "done", "test")
+        with self.assertRaises(Refused):
+            tasks.update(self.memory, turn["id"], turn["claim_id"], "done", "repeat")
+        summary = company.command(self.memory, "team", actor)
+        self.assertEqual((summary["requests"], summary["replies"], summary["open_requests"]), (1, 1, 0))
+
+    def test_shared_goal_across_both_business_lines(self):
+        from bodive import company
+        from test_exchange import pilot
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        pilot(self.memory, actor)
+        metrics = company.command(self.memory, "team", actor)
+        self.assertEqual(metrics["open_requests"], 0)
+        self.assertFalse(metrics["target_met"])
+        self.assertTrue(company.command(self.memory, "cases", actor))
+        with self.memory.transaction() as q:
+            self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
+            self.assertEqual(q("select count(*) as n from ledger").fetchone()["n"], 0)
+
     def test_company_single_delivery_under_concurrent_cycles(self):
         from bodive import campaigns, company, studio
         from test_company import study, attest, drain

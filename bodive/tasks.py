@@ -39,6 +39,9 @@ def _tasks(query, jobs=None):
 
 
 def _save(memory, query, task):
+    if task.get("dispatch") and task["state"] in {"completed", "cancelled"}:
+        from . import exchange
+        exchange.finish(query, task)
     task["revision"] = task.get("revision", 0) + 1
     task["updated"] = now().isoformat()
     memory.audit(query, "local_queue_state", **task)
@@ -119,6 +122,9 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
             if row["status"] not in {"pending", "approved"} or row["blocked"] or row["expires_at"] <= timestamp:
                 raise Refused("Se requiere una propuesta vigente y sin consumir")
             task.update(digest=row["digest"], operation=row["kind"], max_cents=row["max_cents"])
+        if binding:
+            from . import exchange
+            task["dispatch"] = exchange.delegate(query, task)
         _save(memory, query, task)
         tasks[identifier] = task
         return _view(query, tasks, task, timestamp)
@@ -180,6 +186,9 @@ def claim(memory, department=None, message_id=None, *, target=None):
                   timestamp, "director_next", json.dumps({"task": task["id"] if task else None}))
         if task is None:
             return None
+        if task.get("dispatch"):
+            from . import exchange
+            exchange.validate(query, task)
         task.update(state="claimed", attempts=task["attempts"] + 1, claim_id=uuid4().hex,
                     lease_until=(current + LEASE).isoformat())
         _save(memory, query, task)

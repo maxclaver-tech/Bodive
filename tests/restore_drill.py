@@ -62,7 +62,8 @@ class RestoreDrill(unittest.TestCase):
             src.offset(17)
             with src.transaction() as q:
                 q("insert into opportunities values (?, ?, ?)", "specimen", "2026-01-01", "{}")
-            tasks.add(src, "hold", "research", "Check demand", 4, "Sources")
+            job = tasks.add(src, "hold", "research", "Check demand", 4, "Sources",
+                            binding=dict(role="signal", snapshot="fixture"))
             for amount in (90, 200):
                 row = src.propose("expense", {"fixture": amount}, amount)
                 src.decide(row["id"], row["digest"], True, "telegram:42")
@@ -88,6 +89,10 @@ class RestoreDrill(unittest.TestCase):
             self.assertEqual(dst.get(row["id"])["status"], "claimed")
             self.assertEqual(tasks.report(dst, "hold")["state"], "pending")
             dst.resume()
+            turn = tasks.claim(dst, "research")
+            self.assertEqual(turn["dispatch"], job["dispatch"])
+            tasks.update(dst, turn["id"], turn["claim_id"], "done", "test")
+            self.assertEqual(company.command(dst, "team", "telegram:42")["open_requests"], 0)
             with self.assertRaises(Refused):
                 dst.claim(row["id"], {"expense"})
 
