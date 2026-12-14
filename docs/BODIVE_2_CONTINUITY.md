@@ -2,7 +2,13 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
-## Mantenimiento tras la fase 12
+## Colaboración de fase 13
+
+Partir de la [certificación anterior y la prueba de cooperación](BODIVE_2_STATUS.md). Consultar `/company team`, `/company inbox director` y `/company cases` en el supervisor privado. Identificar la tarea por `subject` y consultar su versión y dependencias con `/director show ID` cuando sea una orden. Para consultas entre equipos, cruzar el campo `thread` con `key` de `/company memory`. Al leer un aviso, confirmar con `/company seen ID` únicamente si procede. La autorización se tramita por separado con `/company pending` y el flujo original. No confundir avisos sin leer con tareas abiertas.
+
+El [protocolo interno](company.md) reutiliza la cola, los turnos y los eventos del esquema existente. No regenerar mensajes antiguos. Si una tarea queda sin respuesta, revisar el turno, la dependencia, los fallos y los avisos antes de actuar. Una corrección requiere que Review la solicite y que cambie el generador probado. Revisar la orden y usar el flujo de Studio para ejecutar la nueva versión. El ensayo aislado de los ocho equipos se reproduce con `PYTHONPATH=tests:. python3.12 -m unittest test_exchange -v`. Conservar los registros de producción separados.
+
+## Mantenimiento
 
 - **Diario.** En el chat privado revisar `/company status`, `/company pending`, `/pending` y `/shop`. Separar aprobaciones nuevas de gastos tomados pendientes de conciliación. Usar `/company memory` para conocer la razón de una espera. Sin novedades no se espera otra decisión.
 - **Semanal.** Revisar `/company report week`, `/marketing eligible`, evidencias vencidas y fallos repetidos. Verificar el último respaldo del esquema y su retención en el panel autorizado. No asumir cobertura por un estado saludable. Las copias deben permanecer cifradas, restringidas y fuera del repositorio.

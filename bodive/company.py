@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import timedelta
 import json
 
-from . import (campaigns, company_reports as reports, director, discovery, finance, gaming,
+from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming,
                research, review, settlements, studio, tasks, trading)
 from .memory import BoundMemory, Refused, now
 
@@ -14,6 +14,7 @@ WINDOW = 16
 HELP = """Director · coordinación interna
 /company status · /company run · /company pending
 /company memory [departamento] · /company report day|week|month
+/company team · /company inbox EQUIPO · /company cases · /company seen ID
 /company alerts on|off · informes y avisos privados
 Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo."""
 SOURCES = ("discovery_snapshot", "research_brief", "research_source", "research_report",
@@ -21,7 +22,7 @@ SOURCES = ("discovery_snapshot", "research_brief", "research_source", "research_
            "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign",
            "trading_quote", "trading_exit", "gaming_check", "gaming_proposal", "approval_requested",
            "approved", "rejected", "operation_completed", "operation_claimed", "hosting_recorded",
-           "research_limits", "company_alerts", "resume", "community_snapshot", "competition_snapshot")
+           "research_limits", "company_alerts", "shop_dashboard", "resume", "community_snapshot", "competition_snapshot")
 
 
 def _bound(memory, q):
@@ -34,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count]
+    return [day, count, 13]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -160,7 +161,12 @@ def _plan(db, q, jobs, cash):
                 continue
             if (not any(row["product_id"] == product["product_id"] for row in records.values())
                     and sum(row["state"] != "closed" for row in records.values()) < 2):
-                add("finance marketing", "draft", task, priority, reason, review._latest(q, task)["id"])
+                # Reconsider a blocked channel only when relevant evidence or occupancy changes.
+                verdict = review._latest(q, task)
+                options = campaigns._channels(q, records, study, task)
+                occupied = sorted({r["channel"] for r in records.values() if r["state"] != "closed"})
+                add("marketing finance research review", "draft", task, priority, reason,
+                    [verdict["id"], options, occupied])
             continue
 
         if (study["confidence"] != "medium" or study["blocks"] or study["priority"] <= 0
@@ -202,7 +208,8 @@ def _review_step(q, jobs, study, task, domain, add, product=None):
         return True
     if not prior["approved"]:
         add("review research "+domain, "improve" if prior["request_correction"] else "hold",
-            task, 6, "Review · "+", ".join(prior["blocks"] or [prior["decision"]]), prior["id"])
+            task, 6, "Review · "+", ".join(prior["blocks"] or [prior["decision"]]),
+            [prior["id"], studio._fingerprint()] if prior["request_correction"] else prior["id"])
         return True
     return False
 
@@ -248,28 +255,13 @@ def _execute(db, q, action):
     if kind == "trade":
         return "done", trading.propose(db, key)["id"]
     if kind == "draft":
-        verdict, _ = campaigns._approved(db, q, key)
-        study = research.show(db, verdict["research_id"])
-        estimate = study["estimates"]
-        projected = finance.optimization.scenarios([estimate["price_cents"]], 1, 0,
-                    estimate["exposure_cents"], estimate["unit_cost_cents"])["rows"][0]
-        if projected["hypothetical_profit_cents"] <= 0:
-            return "paused", "Finance · revisar el margen de "+key
-        records = campaigns._records(q)
-        channel = next((r for r in campaigns._channels(q, records, study, key)
-                        if not r["paused"] and (r["in_research"] or r["historical_click_signal"])), None)
-        if not channel:
-            return "owner", "Contrastar un canal propio · /marketing channels "+key
-        draft = campaigns._plan(db, q, records, key, channel["channel"], "example")
-        return "owner", "Verificar ficha y solicitar autorización · /marketing show "+draft["id"]
+        return exchange.draft(db, q, action)
     if kind == "reconcile":
         return "owner", "Contrastar liquidación · /finance pending"
     if kind == "escalate":
         return "paused", "Revisar fallo · /director show "+key
-    if kind == "hold" and action["reason"].startswith("Review"):
-        return "owner", action["reason"]+" · /audit history "+key
-    if kind == "improve":
-        return "owner", "Corrección solicitada · /audit history "+key
+    if kind == "improve" or (kind == "hold" and action["departments"][0] == "review"):
+        return exchange.follow_up(db, q, action)
     if kind == "feedback":
         return "observed", campaigns._result(q, campaigns._records(q)[key])["advice"]
     return "observed", action["reason"]
@@ -305,6 +297,7 @@ def _apply(db, q, action, clock):
     item = dict(action, outcome=outcome, result=result, attempt=attempt, mode=db.mode,
                 recorded_at=clock.isoformat(), authorized_cents=0)
     review._save(q, "company_decision", key if outcome != "retry" else f"{key}-{attempt}", item)
+    exchange.escalate(q, item)
     return item
 
 
@@ -339,9 +332,9 @@ def _cycle(memory, delivery):
         busy = sum(t["state"] == "claimed" for t in jobs.values()) >= tasks.MAX_CLAIMED
         backlog = False
         # Redistribute spare slots. A department cannot starve the others in a burst.
-        assigned = Counter()
+        assigned = Counter(t["department"] for t in jobs.values() if t["state"] == "claimed")
         while agenda and capacity:
-            action = max(agenda, key=lambda a: (a["priority"]-3*assigned[a["departments"][0]], a["key"]))
+            action = max(agenda, key=lambda a: (a["priority"]-3*assigned[exchange.receiver(a)], a["key"]))
             agenda.remove(action)
             if review._get(q, "company_decision", action["key"]):
                 continue
@@ -357,7 +350,7 @@ def _cycle(memory, delivery):
                 backlog = True
                 continue
             decisions.append(item)
-            assigned[item["departments"][0]] += 1
+            assigned[exchange.receiver(item)] += 1
             backlog |= item["outcome"] == "retry"
             builds += int(item["action"] == "build" and item["outcome"] == "done")
         wake = min([t["lease_until"] for t in jobs.values() if t["state"] == "claimed"]
@@ -386,6 +379,14 @@ def command(memory, instruction, actor="simulation"):
         return run(memory)
     with memory.transaction() as q:
         db = _bound(memory, q)
+        if args == ["team"]:
+            return exchange.metrics(db, q, finance.report(db))
+        if args == ["cases"]:
+            return exchange.cases(q)
+        if args[0] == "inbox" and len(args) == 2:
+            return exchange.inbox(q, args[1])
+        if args[0] == "seen" and len(args) == 2:
+            return exchange.seen(db, q, args[1], actor)
         if args == ["pending"]:
             return reports.pending(q)
         if args[0] == "memory" and len(args) <= 2:

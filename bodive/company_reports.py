@@ -68,7 +68,10 @@ def period_report(q, mode, period, day):
     finance._close(totals)
     cash = {k: totals[k] for k in ("payouts", "gross_cents", "fees_cents", "other_deductions_cents",
                                    "net_receipts_cents", "refunds_cents", "expenses_cents", "profit_cents")}
-    report = dict(id=key, mode=mode, start_utc=start, end_exclusive_utc=end,
+    exchanges = {row["name"]: row["n"] for row in q(
+        "select name,count(*) as n from events where created_at>=? and created_at<? and name in "
+        "('team_request','team_reply','team_case','team_seen') group by name", start, end)}
+    report = dict(id=key, mode=mode, start_utc=start, end_exclusive_utc=end, exchanges=exchanges,
                   cash_cents=cash, decisions=dict(actions), participation=dict(teams))
     review._save(q, "company_report", key, report)
     return report, True
@@ -86,7 +89,7 @@ def notice(q, reports, decisions, budget):
     lines = []
     for report in reports:
         cash = report["cash_cents"]
-        if report["decisions"] or any(cash.values()):
+        if report["decisions"] or report.get("exchanges") or any(cash.values()):
             lines.append(f"{report['id']} · {cash['payouts']} liquidaciones · "
                          f"neto {cash['profit_cents']/100:.2f} EUR · {sum(report['decisions'].values())} decisiones")
     for item in pending(q):
@@ -99,4 +102,4 @@ def notice(q, reports, decisions, budget):
     if not lines:
         return None
     return (f"BODIVE · Director · disponible {budget['available_cents']/100:.2f} EUR\n"
-            + "\n".join(lines[:8]) + "\n/company pending · /company memory")
+            + "\n".join(lines[:8]) + "\n/company pending · /company cases · /company memory")

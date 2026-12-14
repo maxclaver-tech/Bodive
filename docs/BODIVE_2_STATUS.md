@@ -1,4 +1,13 @@
-# BODIVE 2.0 | Certificación de fase 12
+# BODIVE | Fase 13 · Colaboración
+
+14 de diciembre de 2026. Base de fase 12 en [PR #49](https://github.com/maxclaver-tech/Bodive/pull/49), commit `6823e59`. [Protocolo y límites](company.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- El bus interno usa el registro de eventos y la cola transaccional de Director. Se añadieron delegaciones tipadas, respuestas, arbitraje de canales, escalado al propietario y seguimiento de un objetivo común. Sin migraciones, procesos adicionales ni llamadas a modelos.
+- **Piloto aislado.** Ocho departamentos, 12 solicitudes y 12 respuestas. Studio preparó una versión privada. Review la bloqueó y pidió contrastar la evidencia. Con acreditaciones sintéticas de prueba se reevaluó. Director descartó LinkedIn por falta de respaldo y eligió la web propia para un borrador. Gaming y Trading simularon una unidad con neto ficticio de 3,10 EUR. Cero entradas en el libro. El objetivo comercial siguió sin cumplirse.
+- **Validación.** 239 pruebas locales, incluidas las 225 anteriores. El ciclo y la carrera por un turno se probaron en SQLite y PostgreSQL desechable. Se cubrieron vencimiento, idempotencia, permisos, negociación sin acuerdo y reversión del indicador por devolución. Simulacro independiente de volcado y restauración con una entrega pendiente superado.
+- **Pendiente de evidencia real.** No extrapolar el ensayo a ventas, permisos o canales habilitados. Siguen pendientes los comprobantes económicos y la acreditación de una copia de producción descritos en la fase 12. Contrastar el SHA activo y la señal del supervisor tras cada despliegue.
+
+## Historial de fase 12 · Certificación funcional
 
 14 de diciembre de 2026. Base de producción `81b7865`, PR #48. [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md). La versión desplegada se contrasta con Render después de integrar cada cambio. Las cifras económicas privadas y los identificadores de operaciones quedan fuera del repositorio.
 
