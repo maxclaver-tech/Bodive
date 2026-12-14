@@ -229,15 +229,19 @@ def command(memory, instruction, actor="simulation"):
             return _save(q, dossier, prior, dict(prior, revoked=True, revoked_by=actor,
                          reason=research._text(note.strip()), revocation=review._reference(rest[0])))
         if action == "propose" and len(rest) == 1:
-            report = research._build(db, dossier, q)
-            verdict = approved(q, report, proposal=False)
-            key = verdict["id"]
-            prior = review._get(q, "gaming_proposal", key)
-            if prior:
-                return prior
-            job = "gaming-"+review._digest(key)
-            proposal = dict(_summary(q, report), verdict=key, task=job, created=now().isoformat())
-            review._save(q, "gaming_proposal", key, proposal)
-            tasks.update(db, job, rest[0], "done", key)
-            return proposal
+            return _proposal(db, q, dossier, rest[0])
     raise Refused(HELP)
+
+
+def _proposal(db, q, dossier, turn):
+    report = research._build(db, dossier, q)
+    verdict = approved(q, report, proposal=False)
+    key = verdict["id"]
+    prior = review._get(q, "gaming_proposal", key)
+    if prior:
+        return prior
+    job = "gaming-"+review._digest(key)
+    proposal = dict(_summary(q, report), verdict=key, task=job, created=now().isoformat())
+    review._save(q, "gaming_proposal", key, proposal)
+    tasks.update(db, job, turn, "done", key)
+    return proposal

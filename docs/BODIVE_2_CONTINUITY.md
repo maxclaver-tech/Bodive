@@ -2,6 +2,10 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Coordinar la empresa
+
+Empezar por `/company status`, `/company memory` y `/company pending`. Consultar la [guía del ciclo](company.md) antes de intervenir en la cola. La última señal, decisiones e informes están en los eventos `company_cycle`, `company_decision` y `company_report`. No duplicar órdenes ni repetir una autorización consumida. Las tareas manuales pendientes, la legitimidad documental y la conciliación de caja requieren pruebas. Los avisos privados adicionales se activan con `/company alerts on`.
+
 ## Operar Gaming
 
 Consultar [Gaming](gaming.md), `/gaming rules` y `/gaming show DOSIER` antes de continuar. Las comprobaciones y propuestas se conservan en `gaming_check` y `gaming_proposal`. Comprobar de nuevo las condiciones ante cualquier cambio y al séptimo día. Los dictámenes genéricos anteriores no sustituyen la comprobación específica. No introducir claves o cuentas. Ninguna propuesta permite operar con dinero real.

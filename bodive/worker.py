@@ -2,7 +2,7 @@
 import signal
 import threading
 import logging
-from . import supervisor, daily, store_watch
+from . import supervisor, daily, store_watch, company
 from .diagnostics import category
 
 
@@ -17,7 +17,7 @@ def serve(memory, telegram):
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
     logger.info("BODIVE worker started")
-    next_check = 0
+    next_check = next_company = 0
     import time
     while not stop.is_set():
         try:
@@ -26,6 +26,14 @@ def serve(memory, telegram):
                 next_check = time.monotonic() + 60
                 with memory.poll_lock() as daily_lock:
                     if daily_lock:
+                        if time.monotonic() >= next_company:
+                            next_company = time.monotonic() + 300
+                            try:
+                                result = company.run(memory, telegram)
+                                if result["processed"]:
+                                    logger.info("Director processed %s internal decisions", result["processed"])
+                            except Exception as exc:
+                                logger.warning("Director cycle interrupted (%s)", category(exc))
                         store_watch.run(memory, telegram)
                         daily.run(memory, telegram)
             # Back off if a GitHub poll or another worker is active.
