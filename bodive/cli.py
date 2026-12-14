@@ -308,7 +308,8 @@ def execute(args, memory, http):
             raise Refused("Telegram network calls require live mode")
         operator = telegram(http)
         if command == "poll":
-            supervisor.poll(memory, operator)
+            acquired = supervisor.poll(memory, operator)
+            return dict(ok=True, poll='completed' if acquired else 'lock_busy')
         else:
             memory.check_running()
             supervisor.notify(memory, operator, args.id)

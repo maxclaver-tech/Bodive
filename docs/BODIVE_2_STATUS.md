@@ -1,6 +1,33 @@
-# BODIVE 2.0 | Estado de fase 11
+# BODIVE 2.0 | Certificación de fase 12
 
-14 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing, Trading y Gaming. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 12 sin iniciar.
+14 de diciembre de 2026. Base de producción `81b7865`, PR #48. [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md). La versión desplegada se contrasta con Render después de integrar cada cambio. Las cifras económicas privadas y los identificadores de operaciones quedan fuera del repositorio.
+
+## Alcance comprobado
+
+La suite completa pasó de 219 a 225 pruebas. Se ejecutó con Python 3.12, SQLite y PostgreSQL desechable. El ensayo adicional de volcado y restauración es independiente. Los casos con proveedores, autorizaciones y compraventa utilizan datos de prueba. En producción se usaron registros operativos existentes, sin fabricar transacciones.
+
+| Equipo y pruebas de aceptación | Comprobación reproducible | Límite de la evidencia |
+| --- | --- | --- |
+| Director · 2, 10, 11, 13, 14, 15 | `test_director`, `test_company`, `test_certification` y contrato concurrente en `test_bodive`. Asignación por prioridad, exclusión, vencimiento, cuotas, parada y memoria tras reinicio. | Primer ciclo real guardado, decisión de esperar y tres informes. Los reinicios con trabajo activo se ensayaron en aislamiento. |
+| Research · 1 | `test_research`, `test_discovery`, `test_discovery_to_director_and_restart`. Dos indicios sintéticos generan una sola tarea para contrastar la oportunidad. | Exploraciones reales activas. La última muestra carecía de recurrencia. Sigue pendiente demostrar intención de compra. |
+| Studio · 3, 5 | `test_studio` fabrica y prueba v1, recibe una petición de corrección, produce v2 con instrucciones modificadas y conserva v1. | Fabricación privada probada. El generador corregido se simula. No hay autorreparación de código en producción. |
+| Review · 4, 5, 9 | `test_review` y `test_company`. Vetos, integridad por versión, independencia de turnos, límite de correcciones y retirada tras devolución. | Separación lógica dentro del servicio compartido. El piloto real de laboratorio sigue rechazado. |
+| Finance · 6, 9, 12 | `test_finance`, `test_director_single_use_expense_and_reconciliation`, `test_end_to_end_postmarket_feedback_and_isolation`. Margen, reservas, pagos no autorizados, cobro y devolución. | Sin liquidaciones conciliadas. Pendientes justificantes de consumos previos. |
+| Marketing · 7, 8 | `test_campaigns`, `test_telegram_controls`. Borrador, enlace, titular, huella, caducidad y entrega única. | Sin campaña comercial validada en producción. |
+| Trading · 16 | `test_trading` y `test_resale_atomic_and_isolated`. Compra, inventario, salida y margen ficticios. | Solo simulación. |
+| Gaming · 16 | `test_gaming` y `test_gaming_and_trading_prepare_only`. Vigencia de derechos, origen y propuesta compartida. | Sin proveedor habilitado para compras. |
+| Gumroad · 17 | Catálogo y lectura incremental completados el 14 de diciembre. Precio de 12 USD y un archivo. `test_resume_sales_after_catalog_interruption` cubre una interrupción simulada. | Sin venta verificada, entrega tras pago ni abono probado. |
+
+## Infraestructura y reservas
+
+- GitHub Actions ejecutó CI y el trabajo programado BODIVE #300. El registro antiguo de éxito no distingue un turno ocupado. Desde esta fase la CLI separa `completed` de `lock_busy`. El worker informa al arrancar y como máximo una vez por hora del sondeo correcto junto con Director. Los fallos distinguen etapa y categorías acotadas sin registrar el texto del proveedor. No se atribuye causa retroactiva a los avisos previos.
+- El supervisor había registrado 17 informes diarios enviados a Telegram. La confirmación de la API no acredita lectura. No se envió un mensaje comercial ni se hizo una compra de prueba.
+- Supabase activo, cinco tablas con RLS, sin uso del esquema por `anon` ni `authenticated`. Sin avisos del asesor de seguridad al consultar. No equivale a una auditoría exhaustiva. La copia de producción y su retención siguen sin verificar porque el panel requiere acceso adicional. El simulacro local cubre las cinco tablas, restricciones de acceso y continuidad de reservas.
+- Ver la [guía de coordinación](company.md). Conservar las restricciones comerciales, el presupuesto acumulado y las puertas de revisión. El aprendizaje comercial probado con casos sintéticos queda por calibrar con datos reales.
+
+## Antecedentes por fase
+
+Los siguientes apartados corresponden a sus fechas de validación. Para el estado final prevalece el resumen anterior.
 
 ## Coordinación empresarial
 

@@ -35,3 +35,10 @@ class DiagnosticsTests(unittest.TestCase):
              contextlib.redirect_stderr(output):
             self.assertEqual(cli.main(), 1)
         self.assertEqual(output.getvalue(), "BODIVE: operation failed (DB_AUTH_FAILED)\n")
+
+
+    def test_telegram_failure_labels_are_exact(self):
+        from bodive.memory import Refused
+        self.assertEqual(category(Refused("Telegram: HTTP 409")), "TELEGRAM_HTTP_409")
+        self.assertEqual(category(Refused("Telegram: request timed out; delivery uncertain")), "TELEGRAM_TIMEOUT")
+        self.assertEqual(category(Refused("Telegram: HTTP 409 SECRET")), "Refused")

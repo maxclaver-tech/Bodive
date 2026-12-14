@@ -1,6 +1,6 @@
 # BODIVE
 
-Agente comercial supervisado para crear y evaluar productos digitales en inglés. La primera versión genera un cuaderno de trabajo en Markdown y una ficha comercial. Ejecuta el flujo local con Python 3.12 o el flujo supervisado con GitHub Actions, Supabase y Telegram.
+BODIVE 2.0 coordina ocho departamentos en un único servicio. La automatización prepara trabajo interno y conserva los controles del propietario. Trading y Gaming simulan compras. Consultar [estado y pruebas](docs/BODIVE_2_STATUS.md), [continuidad](docs/BODIVE_2_CONTINUITY.md) y [hoja de ruta](docs/BODIVE_2_ROADMAP.md).
 
 ## Simulación local
 

@@ -2,8 +2,24 @@
 import os
 from pathlib import Path
 
+from .memory import Refused
+
+
+# Match only fixed messages from the Telegram adapter. Never log the body or URL.
+_TELEGRAM = {
+    "Telegram: request timed out; delivery uncertain": "TELEGRAM_TIMEOUT",
+    "Telegram: network connection error": "TELEGRAM_NETWORK",
+    "Telegram: transport error": "TELEGRAM_TRANSPORT",
+    "Telegram: invalid response format": "TELEGRAM_FORMAT",
+    "Telegram: response exceeded size limit": "TELEGRAM_SIZE",
+    "Telegram rejected the operation": "TELEGRAM_REJECTED",
+    **{f"Telegram: HTTP {n}": f"TELEGRAM_HTTP_{n}" for n in (400, 401, 403, 409, 429, 500, 502, 503, 504)},
+}
+
 
 def category(exc):
+    if isinstance(exc, Refused):
+        return _TELEGRAM.get(str(exc), "Refused")
     if type(exc).__name__ != "OperationalError":
         return type(exc).__name__
     message = str(exc).casefold()
