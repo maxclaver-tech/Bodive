@@ -17,7 +17,7 @@ HELP = """Director · coordinación interna
 /company team · /company inbox EQUIPO · /company cases · /company seen ID
 /company alerts on|off · informes y avisos privados
 Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo.\n""" + strategy.HELP
-SOURCES = ("research_signal", "strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
+SOURCES = ("studio_issue", "research_signal", "strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
            "local_queue_state", "studio_version", "review_note", "review_outcome", "review_report",
            "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign",
            "trading_quote", "trading_exit", "gaming_check", "gaming_proposal", "approval_requested",
@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 15]
+    return [day, count, 16]
 
 
 def _action(departments, action, subject, priority, reason, version):

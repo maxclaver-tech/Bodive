@@ -33,7 +33,7 @@ def command(memory, instruction, message_id=None):
                 "/director finance · /finance help · /director trading ID · /trading help\n"
                 "/director gaming DOSIER · /gaming help\n"
                 "/director audit trading|gaming DOSIER · /audit help\n"
-                "/director studio DOSIER · /director revise DOSIER · /studio help\n"
+                "/director studio DOSIER [en|dual] · /director revise DOSIER [en|dual] · /studio help\n"
                 "/director limits MERCADO CATÁLOGO DIARIO · /director research DOSIER · /research help\n"
                 "/director add ID DEPTO IMPACTO DEPS APROBACIÓN | objetivo | resultado\n"
                 "Impacto 0–9. Dependencias por comas. Usa - para campos opcionales.\n"
@@ -59,7 +59,11 @@ def command(memory, instruction, message_id=None):
         return review.order(memory, *args.split())
     if action in {"studio", "revise"}:
         from . import studio
-        return studio.order(memory, args, revise=action == "revise")
+        parts = args.split()
+        if len(parts) not in (1, 2):
+            raise Refused("Indica un dosier y una variante opcional en o dual")
+        return studio.order(memory, parts[0], revise=action == "revise",
+                            edition=parts[1] if len(parts) == 2 else None)
     if action == "research":
         from . import research
         result = research.report(memory, args)

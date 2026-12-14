@@ -1,23 +1,27 @@
 """Private, one-opportunity manufacturing with a separate Review handoff."""
 import base64
 import json
+import re
+from time import perf_counter_ns
 from hashlib import sha256
 from pathlib import Path
 
-from . import research, studio_tools as tools, tasks
+from . import research, studio_components as components, studio_tools as tools, tasks
 from .memory import BoundMemory, Refused, canonical, now
 
 HELP = """Studio · Solo lotes individuales sin gasto.
-Tras completar /director research DOSIER, usa /director studio DOSIER y /director next studio.
+Tras completar /director research DOSIER, usa /director studio DOSIER [en|dual] y /director next studio.
 /studio prototype TAREA TURNO · /studio build TAREA TURNO
 /studio catalog · /studio show PRODUCTO VERSIÓN · /studio download PRODUCTO VERSIÓN
 /director revise DOSIER requiere un defecto registrado por Review y generador corregido.
+/studio issue PRODUCTO VERSIÓN calculation|guide|compatibility|license|usability ref-ID
+/studio service PRODUCTO VERSIÓN · /studio changes PRODUCTO VERSIÓN
 Studio no aprueba ni publica."""
 
 
 def _fingerprint():
     # Ignore archive timestamps. A correction must change a manufacturing input.
-    files = ("studio_tools.py", "studio_rate.html", "studio_rate.py", "client_profitability.py",
+    files = ("studio_components.py", "studio_tools.py", "studio_rate.html", "studio_rate.py", "client_profitability.py",
              "creator.py", "pdf_export.py")
     digest = sha256()
     for filename in files:
@@ -46,7 +50,7 @@ def _eligible(report):
         raise Refused("Se requieren necesidad recurrente, oportunidad digital vigente y margen positivo")
 
 
-def order(memory, dossier, *, revise=False):
+def order(memory, dossier, *, revise=False, edition=None):
     """Only Director may issue the typed order. A free-text Studio task cannot build."""
     with memory.transaction() as query:
         memory.require_running(query)
@@ -81,8 +85,13 @@ def order(memory, dossier, *, revise=False):
             version = previous["version"] + 1
         elif revise:
             raise Refused("No hay una versión previa")
+        previous_edition = previous.get("assembly", {}).get("edition") if defect else None
+        edition = edition or previous_edition or "en"
+        components.plan(recipe, edition)
         binding = dict(role="studio", report_id=key, product_id=product_id, version=version,
                        dossier_id=dossier, recipe=recipe, defect=defect)
+        if edition != "en":
+            binding["edition"] = edition
         job_id = f"studio-{product_id}-{version}-{key[:12]}"
         if gaming_verdict:
             binding["gaming"] = gaming_verdict
@@ -108,7 +117,8 @@ def _spec(db, task, turn):
     if report["report_id"] != link["report_id"] or job["priority"] != report["priority"]:
         raise Refused("Informe distinto. Cancela la orden y prioriza de nuevo el informe actual")
     h = report["hypotheses"]
-    return {**link, "product": report["product"], "task": task, "priority": job["priority"],
+    plan = components.plan(link["recipe"], link.get("edition", "en"))
+    return {**link, "assembly": plan, "product": report["product"], "task": task, "priority": job["priority"],
             "audience": h["customer"], "requirements": [h["problem"], h["differentiator"],
                 "Uso local, instrucciones y ejemplo reproducible"],
             "demand": [item for item in report["reported_sources"]
@@ -158,13 +168,18 @@ def build(memory, task, turn):
                     from .review import correction
                     if correction(query, prior["review_id"]) != spec["defect"]:
                         raise Refused("Ha cambiado la solicitud de corrección")
+        start = perf_counter_ns()
         files = tools.generate(spec)
         checks = tools.verify(spec, files)
         candidate = tools.package(files)
+        elapsed = (perf_counter_ns() - start) // 1_000_000
         review_id = "review-" + task
         manifest = {**spec, "state": "awaiting_review", "review_id": review_id,
                     "production_cost_cents": 0, "currency": "EUR", "created": now().isoformat(),
-                    "documentation": ["guide.pdf", "README.txt"], "files": tools.inventory(files),
+                    "manufacturing": dict(elapsed_ms=elapsed, candidate_bytes=len(candidate),
+                                          modules=len(spec["assembly"]["components"])),
+                    "documentation": sorted(name for name in files if name.endswith((".txt", ".pdf"))),
+                    "files": tools.inventory(files),
                     "checks_passed": checks + ["ZIP integrity"], "prototype": sample["preview"],
                     "candidate_sha256": sha256(candidate).hexdigest(),
                     "approved": False, "published": False}
@@ -209,14 +224,75 @@ def lookup(memory, product, version, *, download=False):
     raise Refused("Producto o versión desconocidos")
 
 
+def changes(memory, product, version):
+    """Compare delivered bytes. Timestamped PDFs and XLSX may change without semantic changes."""
+    with memory.transaction() as q:
+        db = BoundMemory(q)
+        current = lookup(db, product, version)
+        previous = lookup(db, product, current["version"] - 1) if current["version"] > 1 else {}
+        new, old = current["files"], previous.get("files", {})
+        return dict(version=current["version"], review_request=current["defect"],
+                    added=sorted(new.keys()-old.keys()), removed=sorted(old.keys()-new.keys()),
+                    changed=sorted(k for k in new.keys() & old.keys() if new[k] != old[k]),
+                    cost_cents=current["production_cost_cents"], currency=current["currency"],
+                    manufacturing=current.get("manufacturing"), previous=previous.get("manufacturing"))
+
+
+def service(memory, product, version, kind=None, reference=None):
+    """Tickets are evidence pointers, never Review attestations or instructions."""
+    from . import review
+    with memory.transaction() as q:
+        db = BoundMemory(q)
+        item = lookup(db, product, version)
+        digest = item["candidate_sha256"]
+        tickets = review._series(q, "studio_issue", item["review_id"])
+        if kind is not None:
+            memory.require_running(q)
+            if kind not in {"calculation", "guide", "compatibility", "license", "usability"} or not (
+                    re.fullmatch(r"ref-[A-Za-z0-9_-]{6,60}", reference or "")):
+                raise Refused("Indica tipo y referencia privada sin datos personales")
+            for ticket in tickets:
+                if ticket["reference"] == reference:
+                    if ticket["kind"] != kind:
+                        raise Refused("Referencia usada para otra incidencia")
+                    return ticket
+            if len(tickets) >= 20:
+                raise Refused("Revisar las incidencias acumuladas")
+            ticket = dict(reference=reference, kind=kind, created=now().isoformat(),
+                          product=product, version=item["version"], candidate=digest, review=item["review_id"])
+            key = review._digest(item["review_id"]) + "-" + review._digest(reference)
+            _store(q, "studio_issue-"+key, "studio_issue", ticket)
+            return ticket
+        verdict = review._latest(q, item["review_id"]) or {}
+        successor = next((v for v in _versions(q) if v["product_id"] == product
+                          and v["version"] == item["version"]+1), None)
+        notes, _ = review._inputs(q, item["review_id"], review.assessment_context(
+            q, "studio", research._build(db, item["dossier_id"], q))[0])
+        rights = [n["reference"] for n in notes if n["applicable"] and n["kind"] == "rights"]
+        return dict(review=item["review_id"], decision=verdict.get("decision", "awaiting_review"),
+                    request=verdict.get("id") if verdict.get("request_correction") else None,
+                    successor_review=successor["review_id"] if successor else None,
+                    rights_references=rights, approved=review.current_approval(q, item["review_id"]),
+                    tickets=[dict(kind=t["kind"], reference=t["reference"], created=t["created"],
+                                  pending=any(n["kind"] == "support" and n["reference"] == t["reference"]
+                                              for n in notes))
+                             for t in tickets])
+
+
 def command(memory, instruction):
     args = instruction.split()
     if not args or args == ["help"]:
         return HELP
     if args == ["catalog"]:
         return catalog(memory)
+    if len(args) == 5 and args[0] == "issue":
+        return service(memory, *args[1:])
     if len(args) == 3:
         action, key, value = args
+        if action == "service":
+            return service(memory, key, value)
+        if action == "changes":
+            return changes(memory, key, value)
         if action in {"show", "download"}:
             return lookup(memory, key, value, download=action == "download")
         if action == "prototype":

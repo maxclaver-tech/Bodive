@@ -1,4 +1,5 @@
 """Small fixed recipes. No user-provided code, remote assets or paid generation."""
+from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -7,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from openpyxl import load_workbook
 
 from . import client_profitability, creator, pdf_export, studio_rate
+from . import studio_components as components
 from .memory import Refused
 
 GUIDE = """# A monthly check for one client
@@ -44,7 +46,28 @@ For both calculators use 0 to 1000000, at most two decimals, positive total
 hours and a positive target. The rate before revisions is blank or shown as a
 dash when there are no other hours. Keep input data private.
 """
-SAMPLE = ",".join(studio_rate.FIELDS) + "\n600,60,10,2,3,45\n"
+SAMPLE = ",".join(studio_rate.FIELDS) + "\n" + ",".join(map(str, components.example())) + "\n"
+
+
+def instructions(spec):
+    plan = spec["assembly"]
+    text = README + """
+Open demo.svg to see how three extra hours affect a monthly fee. In the
+calculator, set revisions to zero and restore the example to compare.
+Enter a renewal decision and print or save a PDF before closing the page.
+The required fee rounds up to cents. The web and batch calculators round
+other exact half-cent ties to even. Spreadsheet display may differ.
+
+Optional integration in a local HTML page in this folder, in a modern browser
+with Custom Elements support. Place these two lines in its body.
+<script src="bodive-rate.js"></script>
+<bodive-rate></bodive-rate>
+Keep revision-impact.html next to the script. Check rights before distribution.
+"""
+    if plan["edition"] == "dual":
+        text += "\nEspañol · Lee INICIO.txt y abre revisiones.html.\n"
+    return (text + f"\nVersion {spec['version']} · {plan['edition']}\n" +
+            "\n".join(plan["license"]["files"]) + "\n").encode()
 
 
 def recipe(product):
@@ -86,28 +109,41 @@ def inventory(files):
     return {name: {"bytes": len(data), "sha256": sha256(data).hexdigest()} for name, data in files.items()}
 
 
+@lru_cache(maxsize=1)
+def _base_documents(guide):
+    # Only the fixed, non-personal recipe is reusable across jobs in this worker.
+    return (client_profitability.generate(studio=True),
+            pdf_export.render(guide, "Monthly Client Profitability Tracker", studio=True))
+
+
 def generate(spec):
     if spec["recipe"] == "practice":
         lesson = creator.create(spec["product"])
         return {"guide.pdf": pdf_export.render(lesson, spec["product"], studio=True),
                 "practice.md": lesson.encode(),
                 "README.txt": b"Read guide.pdf and record your own seven-day trial in a copy of practice.md."}
-    return {"client-tracker.xlsx": client_profitability.generate(studio=True),
-            "guide.pdf": pdf_export.render(GUIDE, "Monthly Client Profitability Tracker", studio=True),
-            "revision-impact.html": Path(__file__).with_name("studio_rate.html").read_bytes(),
+    book, guide = _base_documents(GUIDE)
+    return {**components.extras(spec["assembly"]["edition"]),
+            "client-tracker.xlsx": book,
+            "guide.pdf": guide,
+            "revision-impact.html": components.source(),
             "client_rates.py": Path(studio_rate.__file__).read_bytes(),
-            "sample.csv": SAMPLE.encode(), "README.txt": README.encode()}
+            "sample.csv": SAMPLE.encode(), "README.txt": instructions(spec)}
 
 
 def verify(spec, files):
+    components.verify(spec["assembly"], files)
     pdf = files["guide.pdf"]
     if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF") or not files["README.txt"]:
         raise Refused("Guía incompleta")
-    checks = ["PDF boundaries", "instructions"]
+    checks = ["PDF boundaries", "instructions", "component inventory and dependencies"]
     if spec["recipe"] == "practice":
         if files["practice.md"] != creator.create(spec["product"]).encode():
             raise Refused("Ejercicio incompleto")
         return checks + ["practice text"]
+    if files["README.txt"] != instructions(spec):
+        raise Refused("Instrucciones desactualizadas")
+    checks.append("local extension, demo and edition")
     book = load_workbook(BytesIO(files["client-tracker.xlsx"]))
     try:
         if (book.sheetnames != ["Start Here", "Clients", "Example"] or book._external_links
