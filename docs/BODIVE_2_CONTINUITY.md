@@ -2,6 +2,12 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Fase 16 · Studio
+
+Consultar [operación, variantes y mantenimiento](studio.md). Verificar en Render el commit integrado, el ciclo automático y la señal 16 en Supabase. Conservar las simulaciones fuera de producción. No repetir la fabricación de la plantilla. La v2 privada procede de una copia de la simulación v1, no de la ficha histórica de Gumroad. Se conserva la solicitud de Review y el dictamen nuevo. El primer paso comercial sigue siendo contrastar intención de pago, utilidad sin ayuda, licencias, riesgos y economía del producto.
+
+Consultar `/studio service PRODUCTO VERSIÓN` antes de considerar una entrega. Tras un cambio de código, revisar la orden, dependencias, pruebas, hashes independientes y documentación. Las fuentes y los requisitos permanecen vinculados a la versión. No marcar el piloto como aprobado ni importar sus eventos a producción.
+
 ## Fase 15 · Inteligencia comercial
 
 Abrir [Research avanzado](intelligence.md). Consultar `/research pulse`, `/research library`, `/company cases` y la cartera de Director. Para dosieres con ficha, reutilizar la huella de `/research intel DOSIER` mediante `/research archive HUELLA`. Revisar las fuentes en `refresh`. Consultar como máximo cinco alternativas por comparación. Las tres fichas públicas son referencias, sin altas automáticas ni permisos de distribución.

@@ -92,9 +92,12 @@ def _technical(db, query, record, original):
     if cached:
         return cached
     h = original["hypotheses"]
+    order = tasks.report(db, record["task"])["binding"]
     demand = [s for s in original["reported_sources"] if s["current"] and s["kind"] in {"need", "intent"}]
     defects, checks = [], []
-    if (record["dossier_id"] != original["dossier_id"] or record["product"] != original["product"]
+    if (order.get("edition", "en") != record.get("edition", "en")
+            or record["recipe"] != order["recipe"]
+            or record["dossier_id"] != original["dossier_id"] or record["product"] != original["product"]
             or record["audience"] != h["customer"] or record["demand"] != demand
             or record["requirements"] != [h["problem"], h["differentiator"],
                                           "Uso local, instrucciones y ejemplo reproducible"]
@@ -171,6 +174,9 @@ def record(memory, task, kind, ref, note, *, actor="simulation"):
         _, domain, _, original = _subject(db, task)
         context, scope = assessment_context(query, domain, research._build(db, original["dossier_id"], query))
         extra = set(scope.get("checks", [])) if scope else set()
+        if domain == "studio" and kind == "dismiss" and any(
+                t["reference"] == ref for t in _series(query, "studio_issue", task)):
+            extra.add("dismiss")
         if kind not in policy.ISSUES | policy.ATTESTATIONS | policy.DOMAIN[domain] | extra:
             raise Refused("Comprobación desconocida")
         item = dict(kind=kind, reference=_reference(ref), note=research._text(note),
@@ -219,6 +225,15 @@ def _inputs(query, task, context):
     notes = _series(query, "review_note", task)
     for note in notes:
         note["applicable"] = note["kind"] in policy.ISSUES or note["context"] == context
+    # An untriaged support report suspends eligibility. It cannot itself
+    # substantiate a defect, issue a repair order or count as evidence for approval.
+    if task.startswith("review-studio-"):
+        for ticket in _series(query, "studio_issue", task):
+            ref = ticket["reference"]
+            if not any(n["kind"] in policy.ISSUES | {"dismiss"} and n["reference"] == ref
+                       and n["applicable"] and n["recorded_at"] >= ticket["created"] for n in notes):
+                notes.append(dict(kind="support", reference=ref, applicable=True, actor="inbox",
+                                  note=ticket["kind"], recorded_at=ticket["created"]))
     snapshots = sorted(_series(query, "review_outcome", task), key=lambda x: x["sequence"])
     from .finance import review_cash
     cash = review_cash(query, task)

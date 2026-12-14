@@ -25,6 +25,13 @@ def calculate(values):
             revisions * target, max(0, target * total - net))
 
 
+def display(n):
+    if n is None:
+        return ""
+    text = f"{n:.2f}"
+    return "0.00" if text == "-0.00" else text
+
+
 def run(stream, output):
     rows = csv.reader(stream)
     if next(rows, []) != FIELDS:
@@ -37,7 +44,7 @@ def run(stream, output):
             result = calculate(values)
         except ValueError as exc:
             raise ValueError(f"Row {line} · {exc}") from None
-        writer.writerow([line, *("" if n is None else f"{n:.2f}" for n in result)])
+        writer.writerow([line, *(display(n) for n in result)])
 
 
 if __name__ == "__main__":

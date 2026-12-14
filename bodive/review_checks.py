@@ -13,6 +13,18 @@ TESTED = {
 }
 
 
+KIT = {
+    "client_rates.py": "b25cb7cf2e74b08ab9355ce4b7fa9efd87694885160802b6911a44056b6f9e0a",
+    "revision-impact.html": "42009c528219f20034e23d1ad0d2adf4a517fc201ed1b45670632743a82febb8",
+    "bodive-rate.js": "0ca737beb662a8613a78dc76e8e7a781abdd792de929a11b3d90ef040856fe17",
+    "demo.svg": "d11e113c7e982b49a01344e030bf46a7086e969d99fcf7da0d884d7645c5ac44",
+}
+SPANISH = {
+    "revisiones.html": "9ea4746796323babfb5f3aba86870ef9ca76745222e5a9046ccb2d8e870767e5",
+    "INICIO.txt": "d46a3f624340bff0c736560dad3174b5643a670ffc065bd567f5662983628730",
+}
+
+
 def _require(ok, reason):
     if not ok:
         raise ValueError(reason)
@@ -79,6 +91,20 @@ def inspect(record, archive):
              and "guide.pdf" in readme, "Guía o instrucciones")
     checks.append("Estructura PDF e instrucciones")
     common = {"guide.pdf", "README.txt"}
+    tested = TESTED
+    if "assembly" in record:
+        plan = record["assembly"]
+        edition = record.get("edition", "en")
+        _require(edition == plan["edition"] and (edition == "en" or
+                 (edition == "dual" and record["recipe"] == "client_profitability")),
+                 "Variante no admitida")
+        _require(plan["license"] == dict(origin="internal", scope="private_review",
+                 evidence_required="rights", files=sorted(files)) and
+                 plan["build"] == {"openpyxl": "3.1.5", "reportlab": "4.4.10"} and
+                 sorted(f for part in plan["components"].values() for f in part["files"]) == sorted(files),
+                 "Licencias o inventario de componentes")
+        tested = KIT | (SPANISH if edition == "dual" else {})
+        checks.append("Inventario de uso privado sin concesión de derechos")
     if record["recipe"] == "practice":
         _require(set(files) == common | {"practice.md"} and "practice.md" in readme
                  and all(term in files["practice.md"] for term in
@@ -87,10 +113,10 @@ def inspect(record, archive):
         checks.append("Ejercicio con línea base y repetición")
     else:
         _require(record["recipe"] == "client_profitability" and
-                 set(files) == common | set(TESTED) | {"sample.csv", "client-tracker.xlsx"}
+                 set(files) == common | set(tested) | {"sample.csv", "client-tracker.xlsx"}
                  and all(name in readme for name in files.keys() - common), "Archivos requeridos")
         checks.append(spreadsheet(files["client-tracker.xlsx"]))
-        _require(all(sha256(files[k]).hexdigest() == v for k, v in TESTED.items())
+        _require(all(sha256(files[k]).hexdigest() == v for k, v in tested.items())
                  and files["sample.csv"].splitlines() == [
                      b"value,costs,billable_hours,admin_hours,revision_hours,target_rate",
                      b"600,60,10,2,3,45"], "Calculadoras sin validar o ejemplo distinto")

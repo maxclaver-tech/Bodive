@@ -11,6 +11,7 @@ ISSUES = {"critical", "misleading", "risk", "denied", "defect"}
 ATTESTATIONS = {"rights", "economics", "demand", "fit", "claims", "risk_clear",
                 "advantage", "channel", "ux"}
 ACTIONS = {
+    "support": "Revisar incidencia privada y documentar el resultado con su referencia.",
     "rights": "Acreditar titularidad o licencia y alcance comercial.",
     "critical": "Corregir el defecto crítico y repetir las pruebas.",
     "misleading": "Retirar o justificar las afirmaciones engañosas.",
@@ -68,6 +69,8 @@ def evaluate(domain, report, technical, notes, outcomes, version):
         blocks.add("risk")
     if "fit" not in facts:
         blocks.add("fit")
+    if "support" in facts:
+        blocks.add("support")
     if "defect" in facts:
         blocks.add("defect")
     if not (d["recurring"] and d["sites"] >= 2 and d["intent_reported"] and "demand" in facts):
@@ -95,7 +98,7 @@ def evaluate(domain, report, technical, notes, outcomes, version):
     if "ux" not in facts:
         actions.append("Observar una prueba de uso sin asistencia.")
     repair = domain == "studio" and (bool(blocks & {"critical", "misleading", "defect"})
-                                     or result["decision"] == "improve")
+                                     or (result["decision"] == "improve" and "support" not in blocks))
     if repair and version > MAX_CORRECTIONS:
         actions.append("Límite de correcciones alcanzado. Elevar al propietario.")
     return {**result, "missing_domain_checks": sorted(missing), "actions": actions,

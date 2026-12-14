@@ -19,8 +19,9 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 13. Colaboración | [Mensajes, delegación y arbitraje](company.md) sobre la cola existente. Dos líneas de trabajo, control de duplicados, recuperación y evaluación colectiva probados en aislamiento. |
 | 14. Dirección estratégica | [Cartera, objetivos, escenarios, cancelación y cuadro de mando](strategy.md). Priorización y reasignación probadas con tres proyectos simultáneos. |
 | 15. Inteligencia comercial | [Research avanzado](intelligence.md). Comparación de mercados, cambios de precio, segmentos, alertas, evidencia reutilizable y tres fichas públicas. |
+| 16. Studio avanzado | [Fabricación modular y mantenimiento](studio.md). Variantes, licencias, incidencias, entrega privada y nueva auditoría de un único producto. |
 
-## Operación supervisada tras la fase 15
+## Operación supervisada tras la fase 16
 
 1. Mantener el servicio existente y confirmar versión, ejecución, salud y copias. La restauración sintética se probó. Falta acreditar la disponibilidad de una copia de producción.
 2. Conciliar las reservas históricas y facturas de infraestructura antes de tomar decisiones de inversión. No deducir saldo ni rentabilidad de la ausencia de asientos.

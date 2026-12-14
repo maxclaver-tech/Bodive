@@ -1,4 +1,13 @@
-# BODIVE | Fase 15 · Inteligencia comercial y competitiva
+# BODIVE | Fase 16 · Studio avanzado
+
+14 de diciembre de 2026. Base [PR #52](https://github.com/maxclaver-tech/Bodive/pull/52), commit `942d583`. [Guía de Studio](studio.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Fabricación modular, variantes en inglés y bilingüe, demostración, complemento web y seguimiento posventa. El registro de incidencias puede suspender la elegibilidad. Studio carece de autoridad para concederla.
+- Piloto aislado de rentabilidad mensual, prioridad 4/9, confianza baja. Review pidió corregir la divergencia entre CSV y web al dividir 2,01 entre dos. V2 conserva el producto, añade cuatro archivos y registra ocho módulos y diez archivos. Cero céntimos de gasto directo añadido.
+- Los seis controles técnicos de Review pasaron. Dictamen comercial de v2 **rechazado, 35/100**. Faltan demanda, acreditación de derechos, ajuste al público, justificación económica, validación de afirmaciones y revisión de riesgos. Sin publicación ni sustitución del producto de la tienda.
+- Pruebas de regresión de cálculo para 204 casos en cada idioma. Cobertura adicional de dependencias, traducción, variante, manipulación del complemento, bloqueo por incidencias, duplicados y cambios entre versiones. Consultar CI del commit integrado para Chrome y PostgreSQL. Quedan fuera Excel nativo y la validación con compradores.
+
+## Historial de fase 15 · Inteligencia comercial y competitiva
 
 14 de diciembre de 2026. Base [PR #51](https://github.com/maxclaver-tech/Bodive/pull/51), commit `9e27896`. [Guía de Research](intelligence.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 

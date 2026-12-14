@@ -14,9 +14,13 @@ h2{font-size:17px;margin:0}label{font-size:14px;font-weight:600}input{display:bl
 input:focus,button:focus{outline:3px solid #64ccbc;outline-offset:2px}button{border:none;background:none;color:#006962;cursor:pointer;font:inherit;font-weight:650;font-size:14px;text-decoration:underline;padding:4px}
 small{display:block;color:#546c71;font-size:13px}section{background:#123543;color:white;min-width:0}section h2{color:#92e4d3;font-weight:500}
 output,strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}output{display:block;font-weight:650;font-size:clamp(32px,5vw,52px);letter-spacing:-.04em}
-section .row{padding:10px 0;border-bottom:1px solid #42606b;font-size:14px}strong{text-align:right}#advice{color:#a7edde;margin:18px 0 0;font-size:15px}
+section .row{padding:10px 0;border-bottom:1px solid #42606b;font-size:14px}strong{text-align:right;min-width:0}section .row{gap:16px}#fee{color:#92e4d3;font-size:20px}#advice{color:#a7edde;margin:18px 0 0;font-size:15px}
 details{border-bottom:1px solid #becfcb;padding:18px 0}summary{font-weight:600;cursor:pointer}details p{max-width:74ch;margin-bottom:4px}footer{margin-top:16px}
 @media(max-width:740px){main{padding:18px}.grid{grid-template-columns:1fr}form,section{padding:18px}form{gap:12px}label{font-size:13px}header{font-size:10px}footer{flex-wrap:wrap}}
+.decision{margin-top:20px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}
+.decision input{background:white}
+@media print{main{padding:0}button,details{display:none}.grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #ccc}section,section h2,#fee,#advice{background:white;color:black}.grid,form,section{break-inside:avoid}form,section{padding:12px}input{font-size:14px;padding:4px}h1{font-size:24px}}
+@media(max-width:500px){.decision{grid-template-columns:1fr}section .row{flex-wrap:wrap}form .row{flex-wrap:wrap}}
 </style></head>
 <body><main>
 <header><b>BODIVE</b> CLIENT PROFITABILITY</header>
@@ -40,34 +44,52 @@ details{border-bottom:1px solid #becfcb;padding:18px 0}summary{font-weight:600;c
 <div class="row">Contribution<strong id="net"></strong></div>
 <div class="row">Revision hours at target<strong id="time"></strong></div>
 <div class="row">Gap to target<strong id="gap"></strong></div>
+<div class="row">Fee needed at target<strong id="fee"></strong></div>
 <p id="advice"></p>
 </section></div>
+<div class="decision"><label>My next step at renewal<input id="plan" maxlength="60" autocomplete="off" placeholder="Set a revision limit or change the fee"></label>
+<button id="print" type="button">Print or save PDF</button></div>
 <details><summary>How to read these numbers</summary>
 <p>Contribution is the value of the work less direct costs, before overhead and tax. Divide it by all hours to find your effective rate. The comparison holds the value and costs constant and removes unbilled revision time.</p>
-<p>The value of revision hours at your target is a planning estimate. The gap is the extra contribution needed to reach the target across all hours. The two numbers overlap. Do not add them together.</p></details>
+<p>The value of revision hours at your target is a planning estimate. The gap is the extra contribution needed to reach the target across all hours. The two numbers overlap. Do not add them together. The fee needed covers direct costs and your target for all hours, rounded up to the nearest cent. Other figures round ties to even. Printing includes your entries.</p></details>
 <footer><small>Works offline. Entries are not saved.</small><small>Monthly Client Profitability Tracker</small></footer>
 </main><script>
 const form = document.getElementById('inputs');
 const fields = Array.from(form.querySelectorAll('input'));
 fields.forEach(field=>{field.min=0;field.max=1000000;field.step=0.01});
+// Use integer hundredths. The batch tool uses decimal half-even rounding.
+function cents(num, den=100n){
+ const a=num<0n?-num:num, q=a/den, twice=(a%den)*2n;
+ const up=twice>den || (twice===den && q%2n===1n);
+ return (num<0n?-1n:1n)*(q+BigInt(up));
+}
 function calculate(values){
- const [value,cost,billed,admin,revisions,target]=values;
+ const [value,cost,billed,admin,revisions,target]=values.map(n=>BigInt(Math.round(n*100)));
  const base=billed+admin, hours=base+revisions, net=value-cost;
- if(hours<=0||target<=0)return null;
- return {net,rate:net/hours,before:base?net/base:null,time:revisions*target,gap:Math.max(0,target*hours-net)};
+ if(hours<=0n||target<=0n)return null;
+ return {net,rate:cents(net*100n,hours),before:base?cents(net*100n,base):null,
+         time:cents(revisions*target),gap:cents(target*hours>net*100n?target*hours-net*100n:0n),
+         fee:cost+(target*hours+99n)/100n};
+}
+function money(n){
+ const abs=n<0n?-n:n;
+ return (n<0n?'-':'')+(abs/100n).toLocaleString('en-US')+'.'+String(abs%100n).padStart(2,'0');
 }
 function refresh(){
- const result=fields.every(f=>f.validity.valid)?calculate(fields.map(f=>f.valueAsNumber)):null;
- for(const id of ['net','rate','before','time','gap']){
+ const result=fields.every(f=>f.validity.valid && /^\d+(?:[.,]\d{1,2})?$/.test(f.value))?calculate(fields.map(f=>f.valueAsNumber)):null;
+ for(const id of ['net','rate','before','time','gap','fee']){
   const n=result?.[id];
-  document.getElementById(id).textContent=n==null?'—':n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById(id).textContent=n==null?'—':money(n);
  }
+ document.getElementById('print').disabled=!result;
  document.getElementById('advice').textContent=!result?'Check all six numbers. Total hours and the target must be positive. Use up to two decimals.':
- result.gap>=0.005?'Below target. Check the revision limit and fee before renewing.':'Target met. Keep this month as a baseline for the next review.';
+ result.fee>BigInt(Math.round(fields[0].valueAsNumber*100))?'Below target. Check the revision limit and fee before renewing.':'Target met. Keep this month as a baseline for the next review.';
 }
+document.getElementById('print').onclick=()=>window.print();
 form.addEventListener('input',refresh);
 form.addEventListener('reset',event=>{
  event.preventDefault();
+ document.getElementById('plan').value='';
  fields.forEach(field=>{field.value=field.defaultValue});
  refresh();
 });
