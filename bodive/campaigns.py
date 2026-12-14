@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 import re
 
-from . import finance, organic, research, review, settlements, shop, store_sync, studio, tasks
+from . import finance, organic, research, review, review_operations, settlements, shop, store_sync, studio, tasks
 from .memory import BoundMemory, ORGANIC_PLACEMENT, Refused, canonical, now
 
 HELP = """Marketing · sin publicación, contacto, anuncios ni gasto.
@@ -80,6 +80,7 @@ def _plan(db, q, records, task, channel, strategy):
                goal=organic.PILOT["goal"], state="draft", metrics=None, result=None,
                listing=None, matches=[], mode=db.mode, created=now().isoformat(),
                **organic.content(item, study, channel, strategy))
+    review_operations.campaign(q, row, guard=True)
     _save(db, q, row)
     return row
 
@@ -132,6 +133,7 @@ def _request(db, q, row, product, url, proof):
     scope = dict(purpose=ORGANIC_PLACEMENT, campaign=row["id"], placement=row["placement"], channel=row["channel"],
                  verdict=row["verdict"], target=listing, utm=url, proof=_proof(proof), copy=row["copy"],
                  product=row["product"], version=row["version"], sha256=row["sha256"], placements=1)
+    review_operations.campaign(q, dict(row, listing=listing, utm=url), guard=True)
     approval = db.propose("publish", scope, 0)
     row.update(state="requested", approval=approval["id"], listing=listing, utm=url)
     _save(db, q, row)
@@ -142,6 +144,7 @@ def _handoff(db, q, row):
     if row["state"] != "requested":
         raise Refused("Falta una propuesta pendiente de entrega")
     _current(db, q, row)
+    review_operations.campaign(q, row, guard=True)
     listing = row["listing"]
     if listing != _listing(db, q, row, listing["product"], listing["destination"]):
         raise Refused("Ha cambiado la ficha comercial")
@@ -318,4 +321,5 @@ def command(memory, instruction, actor="simulation"):
             _close(db, q, row)
         else:
             raise Refused(HELP)
+        review_operations.campaign(q, row)
         return _result(q, row)

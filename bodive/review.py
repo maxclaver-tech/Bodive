@@ -1,4 +1,5 @@
 """Independent, append-only assessments of typed Director assignments."""
+import base64
 import json
 import re
 from hashlib import sha256
@@ -7,7 +8,7 @@ from xml.etree.ElementTree import ParseError
 
 from openpyxl.utils.exceptions import InvalidFileException
 
-from . import pilot_metrics, research, review_checks, review_policy as policy, studio, tasks
+from . import pilot_metrics, research, review_checks, review_policy as policy, review_audit, tasks
 from .memory import BoundMemory, Refused, canonical, now
 
 HELP = """Review · Dictámenes internos sin autorización de publicación.
@@ -15,6 +16,7 @@ HELP = """Review · Dictámenes internos sin autorización de publicación.
 /director next review · /audit run TAREA TURNO
 /audit note TAREA TIPO REFERENCIA | comprobación del operador
 /audit run TAREA · /audit history TAREA · /audit show INFORME
+/audit campaign ID · /audit departments · /audit controls
 /audit outcomes TAREA CANAL VISITAS PEDIDOS DEVUELTOS NETO COSTES REFERENCIA
 Acumulados por canal en céntimos EUR. Ver docs/BODIVE_2_CONTINUITY.md."""
 
@@ -46,7 +48,7 @@ def _latest(query, task):
 
 def correction(query, task):
     decision = _latest(query, task)
-    if not decision or not decision["request_correction"]:
+    if not decision or decision["policy"] != policy.POLICY or not decision["request_correction"]:
         raise Refused("Review debe solicitar una corrección dentro del límite")
     return decision["id"]
 
@@ -67,6 +69,30 @@ def order(memory, domain, dossier):
                          binding=dict(role="review", domain=domain, report_id=report["report_id"]))
 
 
+def _record(q, task):
+    """Read the immutable event ourselves. Studio cannot present a substitute for inspection."""
+    key = task.removeprefix("review-")
+    row = q("select detail from events where id=? and name='studio_version'", "version-"+key).fetchone()
+    if not row:
+        raise Refused("Falta la entrega de Studio")
+    record = json.loads(row["detail"])
+    record.pop("turn_hash", None)
+    if record["review_id"] != task or record["task"] != key:
+        raise Refused("Entrega no vinculada a esta tarea")
+    return record
+
+
+def _archive(q, record):
+    row = q("select detail from events where id=? and name='studio_archive'",
+            "archive-"+record["task"]).fetchone()
+    if not row or len(row["detail"]) > 670000:
+        return b""
+    try:
+        return base64.b64decode(json.loads(row["detail"]), validate=True)
+    except (ValueError, TypeError):
+        return b""
+
+
 def _subject(db, task):
     job = tasks.report(db, task)
     link = job.get("binding", {})
@@ -76,8 +102,11 @@ def _subject(db, task):
     if "studio_task" in link:
         source = tasks.report(db, link["studio_task"])
         spec = source["binding"]
-        record = studio.lookup(db, spec["product_id"], spec["version"])
-        if (record["review_id"] != task or record["task"] != source["id"]
+        with db.transaction() as q:
+            record = _record(q, task)
+        if (source["department"] != "studio" or spec.get("role") != "studio"
+                or any(record[k] != spec[k] for k in ("product_id", "version", "dossier_id", "report_id"))
+                or record["task"] != source["id"]
                 or source["evidence"] != record["archive_sha256"]):
             raise Refused("Entrega no vinculada a esta tarea")
         return job, "studio", record, research.show(db, record["report_id"])
@@ -87,7 +116,8 @@ def _subject(db, task):
 def _technical(db, query, record, original):
     if not record:
         return dict(checks=[], defects=[], instructions=False, scope="opportunity_only")
-    key = _digest([policy.POLICY, record, original["report_id"]])
+    data = _archive(query, record)
+    key = _digest([policy.POLICY, record, original["report_id"], sha256(data).hexdigest()])
     cached = _get(query, "review_technical", key)
     if cached:
         return cached
@@ -106,10 +136,9 @@ def _technical(db, query, record, original):
     else:
         checks.append("Coincidencia de requisitos, público, evidencia y coste")
     try:
-        data = studio.lookup(db, record["product_id"], record["version"], download=True)
         checks.extend(review_checks.inspect(record, data))
     except (ValueError, KeyError, BadZipFile, ParseError, InvalidFileException, OSError,
-            RuntimeError, TypeError, IndexError, EOFError) as error:
+            RuntimeError, TypeError, IndexError, EOFError, AttributeError, OverflowError) as error:
         defects.append("Paquete no validado · " + str(error)[:150])
     result = dict(checks=checks, defects=defects, instructions=not defects,
                   candidate_sha256=record["candidate_sha256"], archive_sha256=record["archive_sha256"])
@@ -228,6 +257,10 @@ def _inputs(query, task, context):
     # An untriaged support report suspends eligibility. It cannot itself
     # substantiate a defect, issue a repair order or count as evidence for approval.
     if task.startswith("review-studio-"):
+        item = _record(query, task)
+        if sha256(_archive(query, item)).hexdigest() != item["archive_sha256"]:
+            notes.append(dict(kind="critical", reference="archive-integrity", applicable=True,
+                              actor="review:rules", note="Huella o archivo incorrecto"))
         for ticket in _series(query, "studio_issue", task):
             ref = ticket["reference"]
             if not any(n["kind"] in policy.ISSUES | {"dismiss"} and n["reference"] == ref
@@ -239,7 +272,8 @@ def _inputs(query, task, context):
     cash = review_cash(query, task)
     latest = list({row["channel"]: row for row in snapshots}.values())
     if cash:
-        latest.append(dict(cash, source="finance", channel="ledger"))
+        latest.append(dict(cash, source="finance", channel="ledger",
+                           calibration=review_audit.calibration(query, task)))
     return notes, latest
 
 
@@ -252,7 +286,14 @@ def current_approval(query, task):
     if not report or not report["approved"] or report["domain"] != "studio":
         return False
     db = BoundMemory(query)
-    product = studio.lookup(db, report["product_id"], report["version"])
+    try:
+        _, domain, product, _ = _subject(db, task)
+    except Refused:
+        return False
+    if (domain != "studio" or report["policy"] != policy.POLICY or report["blocks"]
+            or product["version"] != report["version"] or product["product_id"] != report["product_id"]
+            or product["candidate_sha256"] != report["technical"]["candidate_sha256"]):
+        return False
     current = research._build(db, report["dossier_id"], query)
     try:
         context, _ = assessment_context(query, "studio", current)
@@ -264,7 +305,12 @@ def current_approval(query, task):
 def check_handoff(query, scope):
     """Existing manual authorizations still apply. Review can veto, never grant one."""
     digest = scope["sha256"]
-    versions = studio._versions(query)
+    versions = [json.loads(row["detail"]) for row in query(
+        "select detail from events where name='studio_version'")]
+    if (any(v["dossier_id"] == scope.get("dossier_id") for v in versions) and
+            not any(v["candidate_sha256"] == digest and v["dossier_id"] == scope["dossier_id"]
+                    for v in versions)):
+        raise Refused("Este dosier exige el candidato exacto de Review")
     for item in versions:
         if digest == item["archive_sha256"] or any(
                 entry["sha256"] == digest for entry in item["files"].values()):
@@ -328,6 +374,15 @@ def command(memory, instruction, actor="simulation"):
     args = head.split()
     if not args or args == ["help"]:
         return HELP
+    if args == ["controls"]:
+        return dict(policy=policy.POLICY, attestations=sorted(policy.ATTESTATIONS),
+                    issues=sorted(policy.ISSUES), vetoes=dict(policy.ACTIONS),
+                    corrections=policy.MAX_CORRECTIONS, minimum_bps=review_audit.MIN_BPS,
+                    minimum_live_payouts=review_audit.MIN_PAYOUTS, publication_authorized=False)
+    if args == ["departments"] or (args[0] == "campaign" and len(args) == 2):
+        from . import review_operations
+        _actor(memory, actor)
+        return review_operations.run(memory, args)
     if args[0] == "note" and len(args) == 4:
         return record(memory, *args[1:], note.strip(), actor=actor)
     if args[0] == "outcomes" and len(args) == 9 and all(
@@ -354,6 +409,12 @@ def summary(result):
              else result["domain"] + " · " + result["dossier_id"])
     names = ("Demanda", "Calidad", "Rentabilidad", "Diferenciación", "Comercialización", "Uso")
     lines = [title, f"{labels[result['decision']]} · {result['score']}/100 · Sin permiso de publicación"]
+    if result.get("audit"):
+        audit = result["audit"]
+        money = audit["economics"]
+        lines.append(f"Orígenes ajenos a la oferta {len(audit['sources']['buyer_sites'])} · "
+                     f"margen estimado {money['unit_margin_cents']} céntimos EUR · "
+                     f"con precio −20 % {money['stress_unit_cents']} céntimos")
     if result.get("gaming"):
         p = result["gaming"]["profile"]
         lines.append(f"Gaming · {p['platform']} · {p['territory']} · comprobación {p['checked']}")

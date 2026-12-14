@@ -4,7 +4,7 @@ from datetime import timedelta
 import json
 
 from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming, intelligence,
-               research, review, settlements, strategy, studio, tasks, trading)
+               research, review, review_audit, settlements, strategy, studio, tasks, trading)
 from .memory import BoundMemory, Refused, now
 
 STEP_LIMIT = 4
@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 16]
+    return [day, count, 17]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -202,6 +202,9 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
                 or any(r["kind"] in {"risk", "denied"} for r in study["reported_sources"])):
             add("research", "hold", key, priority, "demanda, precios o riesgos insuficientemente documentados", context)
             continue
+        if review_audit.screen(study):
+            add("research review", "hold", key, priority, "revisar ventaja, precio o promesas", context)
+            continue
         try:
             studio.tools.recipe(study["product"])
         except Refused:
@@ -230,7 +233,7 @@ def _review_step(q, jobs, study, task, domain, add, product=None):
     prior = review._latest(q, task)
     context, _ = review.assessment_context(q, domain, study)
     if product:
-        product = studio.lookup(BoundMemory(q), product["product_id"], product["version"])
+        product = review._record(q, task)
     fingerprint = review._fingerprint(context, product, *review._inputs(q, task, context))
     if not prior or prior["fingerprint"] != fingerprint:
         add("review "+domain, "evaluate", task, 12, "cambio de evidencias o resultados", fingerprint)

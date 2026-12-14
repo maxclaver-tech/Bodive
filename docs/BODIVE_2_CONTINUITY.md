@@ -2,7 +2,13 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
-## Fase 16 · Studio
+## Fase 17 · Review
+
+Consultar [controles y límites](review.md). Verificar CI de main, commit en Render, comprobación automática y último evento `company_cycle` con señal 17. La política 2 invalida aprobaciones anteriores y conserva su historial. Ninguna migración ni importación. Consultar `/audit departments` y contrastar cualquier campaña con `/audit campaign ID`.
+
+Continuar solo con una copia de `BODIVE-Review-Fase-17-2026-12-15.sqlite` en simulación. Tarea `review-studio-bd-e38a5f9208533b8b-2-0e510c549de1`. No repetir fabricación ni crear otra versión sin un defecto justificado. Priorizar una segunda fuente de demanda con intención de pago y demostrar la utilidad frente a competidores. El supuesto de 10 EUR del piloto es independiente de la ficha histórica de 12 USD.
+
+## Historial de fase 16 · Studio
 
 Consultar [operación, variantes y mantenimiento](studio.md). Verificar en Render el commit integrado, el ciclo automático y la señal 16 en Supabase. Conservar las simulaciones fuera de producción. No repetir la fabricación de la plantilla. La v2 privada procede de una copia de la simulación v1, no de la ficha histórica de Gumroad. Se conserva la solicitud de Review y el dictamen nuevo. El primer paso comercial sigue siendo contrastar intención de pago, utilidad sin ayuda, licencias, riesgos y economía del producto.
 
@@ -70,15 +76,15 @@ El modo `simulation` usa SQLite aislado. Ejemplo sin red con `python3.12 -m bodi
 
 ## Operar Review
 
-Para continuar el piloto usa una copia de `BODIVE-Review-piloto.sqlite` en simulación. El informe privado `BODIVE-Review-v1.md` resume la decisión. No importar en producción. La versión de Studio conserva su estado histórico de entrega. Consulta el dictamen vigente en Review.
+La base `BODIVE-Review-piloto.sqlite` corresponde a la primera versión histórica. El informe privado `BODIVE-Review-v1.md` resume la decisión. No importar en producción. La versión de Studio conserva su estado histórico de entrega. Consulta el dictamen vigente en Review.
 
 1. Obtén la tarea con `/studio catalog`. Para oportunidades usa `/director audit trading DOSIER` o `/director audit gaming DOSIER` sobre Research. Reclama `/director next review` y verifica la tarea recibida. Primer dictamen con `/audit run TAREA TURNO`. Director guarda su ID como evidencia de trabajo terminado, incluso si el producto resulta rechazado.
 2. Usa `/audit history TAREA` y `/audit show INFORME`. Tras nuevas fuentes, notas o resultados, usa `/audit run TAREA` sin turno. Solo se añade una revisión si cambia la evidencia pertinente, la versión o la política. Se reutilizan las pruebas del mismo paquete. Sin IA ni descargas. El supervisor privado admite escrituras en producción. La CLI permite simular con `python3.12 -m bodive.cli audit ...`. El comando anterior `/review` sigue dedicado a autorizaciones.
 3. Documenta cada comprobación real con `/audit note TAREA TIPO REFERENCIA | conclusión`. Usa HTTPS público o `ref-` y un identificador privado de 6 a 80 caracteres, sin datos personales. Son declaraciones del operador, sin validación externa automática. Las positivas pierden vigencia al cambiar el contexto comercial. Las incidencias permanecen asociadas a esa entrega.
-4. Las comprobaciones positivas incluyen `fit` (prueba de requisitos), `claims` (exactitud), `rights` (titularidad, licencia y canal), `risk_clear` (controles), `demand` (fuentes contrastadas), `economics` (precio, costes y equilibrio), `advantage`, `channel` y `ux`. Trading exige además `supplier_identity`, `transfer`, `liquidity` y `fees` en simulación. Gaming requiere `platform`, `distribution` y [comprobaciones específicas](gaming.md) por ruta. Las incidencias admitidas son `critical`, `misleading`, `denied`, `risk` y `defect`. No usar notas positivas para anular incidencias.
+4. Las comprobaciones positivas incluyen `sources` (contraste de fuentes), `license` (alcance de licencia), `security` (seguridad de la entrega), `fit` (prueba de requisitos), `claims` (exactitud), `rights` (titularidad, licencia y canal), `risk_clear` (controles), `demand` (fuentes contrastadas), `economics` (precio, costes y equilibrio), `advantage`, `channel` y `ux`. Trading exige además `supplier_identity`, `transfer`, `liquidity` y `fees` en simulación. Gaming requiere `platform`, `distribution` y [comprobaciones específicas](gaming.md) por ruta. Las incidencias admitidas son `critical`, `misleading`, `denied`, `risk` y `defect`. No usar notas positivas para anular incidencias.
 5. Tras comercialización autorizada, registra cortes acumulados por versión con `/audit outcomes TAREA CANAL VISITAS PEDIDOS DEVUELTOS NETO COSTES REFERENCIA`. Canal `owned`, `community` u `opt_in`. Neto recibido tras devoluciones y comisiones y otros costes separados, en céntimos EUR. Se toma el último corte de cada canal. Pérdidas, devoluciones ≥20 % o 100 visitas sin pedidos retenidos bloquean al reevaluar. No contabiliza ingresos. Calibrar reglas solo con datos conciliados.
 
-La política v1 en `bodive/review_policy.py` asigna 25/20/20/15/10/10 a demanda, calidad, rentabilidad, diferenciación, comercialización y uso. Bandas de prioridad máxima ≥90, aprobación ≥80, mejoras ≥65, investigar ≥50 y rechazo por debajo. Cualquier veto impide aprobar. Se exige recurrencia en dos sitios, intención declarada y contraste del operador. `review_checks.py` valida sin ejecutar adjuntos. Si cambia un ejecutable, repetir ensayos independientes antes de actualizar sus huellas. Incrementar la versión de política al modificar criterios o controles. `review.py` persiste informes por versión y puede vetar la entrega manual por huella. Solo el candidato íntegro con dictamen favorable vigente y autorización independiente puede pasar ese control. Sin publicación automática.
+La política v2 en `bodive/review_policy.py` asigna 25/20/20/15/10/10 a demanda, calidad, rentabilidad, diferenciación, comercialización y uso. Bandas de prioridad máxima ≥90, aprobación ≥80, mejoras ≥65, investigar ≥50 y rechazo por debajo. Cualquier veto impide aprobar. Se exige recurrencia en dos sitios, intención declarada y contraste del operador. `review_checks.py` valida sin ejecutar adjuntos. Si cambia un ejecutable, repetir ensayos independientes antes de actualizar sus huellas. Incrementar la versión de política al modificar criterios o controles. `review.py` persiste informes por versión y puede vetar la entrega manual por huella. Solo el candidato íntegro con dictamen favorable vigente y autorización independiente puede pasar ese control. Sin publicación automática.
 
 ## Operar Studio
 

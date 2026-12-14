@@ -1,10 +1,15 @@
 """Review's read-only checks. Never run or extract code supplied by Studio."""
 import json
+import re
+import stat
+from xml.etree import ElementTree
 from hashlib import sha256
 from io import BytesIO
 from zipfile import ZipFile
 
 from openpyxl import load_workbook
+
+from .review_audit import PROMISE
 
 # Independently tested offline calculators. A change requires explicit retesting here.
 TESTED = {
@@ -33,7 +38,13 @@ def _require(ok, reason):
 def _members(data):
     with ZipFile(BytesIO(data)) as z:
         names = z.namelist()
-        _require(len(names) <= 32 and len(names) == len(set(names))
+        for i in z.infolist():
+            parts = i.filename.split("/")
+            _require(not (i.flag_bits & 1) and not stat.S_ISLNK(i.external_attr >> 16)
+                     and i.compress_type in (0, 8) and all(
+                         part not in {"", ".", ".."} and re.fullmatch(r"[a-zA-Z0-9._\[\]-]+", part)
+                         for part in parts), "Miembro de ZIP no permitido")
+        _require(len(names) <= 32 and len(names) == len({n.casefold() for n in names})
                  and sum(i.file_size for i in z.infolist()) <= 2_000_000,
                  "Archivo duplicado o excesivo")
         return {name: z.read(name) for name in names}
@@ -41,15 +52,33 @@ def _members(data):
 
 def spreadsheet(data):
     parts = _members(data)
-    _require(not any(k.endswith(".bin") or b'TargetMode="External"' in v
-                     for k, v in parts.items()), "Macros o conexiones externas")
+    for name, body in parts.items():
+        _require(name.endswith((".xml", ".rels")) and b"<!DOCTYPE" not in body.upper()
+                 and b"<!ENTITY" not in body.upper() and b"\x00" not in body
+                 and not name.lower().startswith(("xl/externallinks/", "xl/embeddings/", "xl/activex/")),
+                 "Contenido ajeno a la plantilla")
+        if name.endswith(".rels"):
+            for rel in ElementTree.fromstring(body):
+                dest = rel.get("Target", "")
+                _require(rel.get("TargetMode", "Internal") == "Internal" and dest
+                         and ":" not in dest and not dest.startswith("//") and "\\" not in dest,
+                         "Conexión externa")
     book = load_workbook(BytesIO(data))
     try:
         _require(book.sheetnames == ["Start Here", "Clients", "Example"]
                  and not book._external_links and not book.defined_names, "Estructura Excel")
+        _require(all(sheet.sheet_state == "visible" for sheet in book)
+                 and all(not col.hidden for sheet in book for col in sheet.column_dimensions.values()),
+                 "Información oculta")
+        headers = ("Client", "Billable hours", "Other hours", "Value of work", "Invoiced", "Collected",
+                   "Direct costs", "Left to invoice", "Left to collect", "Contribution", "Contribution / hour")
         _require(tuple(c.value for c in book["Example"][2][:7]) ==
                  ("Sample Studio", 10, 5, 600, 500, 300, 60), "Datos del ejemplo")
         for sheet in (book["Example"], book["Clients"]):
+            _require(tuple(c.value for c in sheet[1]) == headers and sheet.freeze_panes == "B2"
+                     and not any(c.value is not None for row in sheet.iter_rows(
+                         min_row=2 if sheet.title == "Clients" else 3, max_row=101, max_col=7) for c in row),
+                     "Cabecera, navegación o datos residuales del usuario")
             _require(sheet.max_row == 103 and sheet.max_column == 11 and any(
                 str(v.sqref) == "B2:G101" and v.type == "decimal" and v.formula1 == "0"
                 and v.operator == "greaterThanOrEqual" and v.showErrorMessage
@@ -85,6 +114,12 @@ def inspect(record, archive):
     checks.append("Integridad de paquete, ficha y archivos")
     pdf = files["guide.pdf"]
     readme = files["README.txt"].decode()
+    # PDF names may use hex escapes. Inspect only declarative markers, never execute a document.
+    tokens = re.sub(rb"#([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), pdf)
+    _require(not re.search(rb"/(?:JS|JavaScript|AA|OpenAction|Launch|URI|EmbeddedFile|RichMedia|SubmitForm|GoToR|ObjStm)\b", tokens),
+             "Acciones o adjuntos PDF no permitidos")
+    _require(not PROMISE.search(readme) and not re.search(r"https?://", readme, re.I),
+             "Instrucciones con promesas o enlaces externos")
     _require(pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
              and b"/Type /Page" in pdf and b"startxref" in pdf
              and not any(k in pdf for k in (b"/JavaScript", b"/OpenAction", b"/Launch"))
@@ -104,17 +139,37 @@ def inspect(record, archive):
                  sorted(f for part in plan["components"].values() for f in part["files"]) == sorted(files),
                  "Licencias o inventario de componentes")
         tested = KIT | (SPANISH if edition == "dual" else {})
+        _require(record["documentation"] == sorted(n for n in files if n.endswith((".pdf",".txt")))
+                 and record["manufacturing"]["candidate_bytes"] == len(data)
+                 and record["manufacturing"]["modules"] == len(plan["components"])
+                 and record["resources"]["external_requests"] == 0
+                 and record["resources"]["new_spend_cents"] == 0,
+                 "Declaración técnica incompatible con la entrega")
         checks.append("Inventario de uso privado sin concesión de derechos")
     if record["recipe"] == "practice":
         _require(set(files) == common | {"practice.md"} and "practice.md" in readme
                  and all(term in files["practice.md"] for term in
                          (record["product"].title().encode(), b"Baseline", b"Repeat", b"## 4.")),
                  "Ejercicio sin secuencia de prueba")
+        lesson = files["practice.md"].decode()
+        _require(not PROMISE.search(lesson) and not re.search(r"https?://|<[^>]+>|\]\(", lesson, re.I),
+                 "Contenido activo o promesas en el ejercicio")
         checks.append("Ejercicio con línea base y repetición")
     else:
         _require(record["recipe"] == "client_profitability" and
                  set(files) == common | set(tested) | {"sample.csv", "client-tracker.xlsx"}
                  and all(name in readme for name in files.keys() - common), "Archivos requeridos")
+        _require(record["prototype"] == dict(contribution=540, effective_rate=36, gap=135,
+                 inputs=dict(value=600, costs=60, billable_hours=10, admin_hours=2,
+                             revision_hours=3, target_rate=45)), "Ejemplo comercial incompatible")
+        for name in ("revision-impact.html", "revisiones.html"):
+            if name in files:
+                page = files[name].decode()
+                _require(page.count("<label>") >= 6 and page.count('type="number"') == 6
+                         and 'aria-live="polite"' in page and 'type="reset"' in page
+                         and "default-src 'none'" in page and 'name="viewport"' in page,
+                         "Controles de uso o privacidad ausentes")
+        checks.append("Etiquetas, ejemplo comercial, uso local y recuperación de entradas")
         checks.append(spreadsheet(files["client-tracker.xlsx"]))
         _require(all(sha256(files[k]).hexdigest() == v for k, v in tested.items())
                  and files["sample.csv"].splitlines() == [
