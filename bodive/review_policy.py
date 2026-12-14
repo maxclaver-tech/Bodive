@@ -1,16 +1,21 @@
-"""Initial, explicitly versioned rubric. No publishing or execution authority."""
+"""Versioned rubric and non-compensable independent gates. No publishing or execution authority."""
 from .memory import Refused
+from . import review_audit
 
-POLICY = 1
+POLICY = 2
 MAX_CORRECTIONS = 2
 WEIGHTS = dict(demand=25, quality=20, profit=20, differentiation=15, marketing=10, ux=10)
 BANDS = ((90, "priority"), (80, "approved"), (65, "improve"), (50, "research"), (0, "rejected"))
 DOMAIN = {"studio": set(), "trading": {"supplier_identity", "transfer", "liquidity", "fees"},
           "gaming": {"platform", "distribution"}}
 ISSUES = {"critical", "misleading", "risk", "denied", "defect"}
-ATTESTATIONS = {"rights", "economics", "demand", "fit", "claims", "risk_clear",
+ATTESTATIONS = {"sources", "security", "license", "rights", "economics", "demand", "fit", "claims", "risk_clear",
                 "advantage", "channel", "ux"}
 ACTIONS = {
+    "sources": "Contrastar autoría y ofertas vigentes con referencias independientes.",
+    "redundant": "Dos alternativas cubren la ventaja. Justificar una necesidad desatendida.",
+    "security": "Documentar la prueba de seguridad y privacidad de la versión.",
+    "usability": "Acreditar que el usuario completa el ejercicio sin ayuda.",
     "support": "Revisar incidencia privada y documentar el resultado con su referencia.",
     "rights": "Acreditar titularidad o licencia y alcance comercial.",
     "critical": "Corregir el defecto crítico y repetir las pruebas.",
@@ -45,7 +50,8 @@ def evaluate(domain, report, technical, notes, outcomes, version):
     offers = [s for s in active if s["kind"] == "offer"]
     gaps = report["underserved_hypothesis"]
     missing = DOMAIN[domain] - facts
-    blocks = set()
+    audit = review_audit.evaluate(domain, report, technical, notes, outcomes)
+    blocks = set(audit["blocks"])
     margin, scenario = e["margin_cents"], e["scenarios_cents"]["5"]
     if "gaming" in technical:
         blocks.update(technical["gaming"]["blocks"])
@@ -60,7 +66,7 @@ def evaluate(domain, report, technical, notes, outcomes, version):
         blocks.add("rights")
     if technical["defects"] or "critical" in facts:
         blocks.add("critical")
-    if "misleading" in facts:
+    if "misleading" in facts or audit["unsupported_promises"]:
         blocks.add("misleading")
     elif "claims" not in facts:
         blocks.add("claims")
@@ -95,13 +101,13 @@ def evaluate(domain, report, technical, notes, outcomes, version):
     actions = [ACTIONS[b] for b in sorted(blocks)]
     if not gaps:
         actions.append("Comparar la ventaja propuesta con alternativas que cubran el mismo uso.")
-    if "ux" not in facts:
+    if "ux" not in facts and "usability" not in blocks:
         actions.append("Observar una prueba de uso sin asistencia.")
     repair = domain == "studio" and (bool(blocks & {"critical", "misleading", "defect"})
                                      or (result["decision"] == "improve" and "support" not in blocks))
     if repair and version > MAX_CORRECTIONS:
         actions.append("Límite de correcciones alcanzado. Elevar al propietario.")
-    return {**result, "missing_domain_checks": sorted(missing), "actions": actions,
+    return {**result, "audit": audit, "missing_domain_checks": sorted(missing), "actions": actions,
             "request_correction": repair and version <= MAX_CORRECTIONS,
             "escalate": repair and version > MAX_CORRECTIONS,
             "comparison": {"offers": offers, "proposed": h["differentiator"], "possible_gap": gaps},

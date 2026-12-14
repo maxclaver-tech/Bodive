@@ -44,6 +44,9 @@ def _versions(query):
 
 
 def _eligible(report):
+    from .review_audit import screen
+    if screen(report):
+        raise Refused("Review requiere revisar alternativas, precio o promesas antes de fabricar")
     if (report["model"] != "digital" or report["decision"] != "validate_without_spending"
             or report["blocks"] or report["priority"] <= 0 or not report["demand"]["recurring"]
             or report["estimates"]["margin_cents"] <= 0):

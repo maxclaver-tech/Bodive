@@ -249,6 +249,13 @@ class MemoryContract:
         job = tasks.claim(self.memory, "review")
         for kind in sorted(review_policy.ATTESTATIONS):
             review.record(self.memory, job["id"], kind, "ref-fixture-"+kind, "Isolated fixture", actor=actor)
+        blocked = review.run(self.memory, job["id"], job["claim_id"], actor=actor)
+        self.assertIn("sources", blocked["blocks"])
+        self.assertFalse(blocked["approved"])
+        research.command(self.memory, f"source {key} offer {now().date()} "
+                         "https://four.example/offer EUR 900 lacks | Synthetic comparison")
+        for kind in sorted(review_policy.ATTESTATIONS):
+            review.record(self.memory, job["id"], kind, "ref-current-"+kind, "Updated fixture", actor=actor)
         self.assertTrue(review.run(self.memory, job["id"], job["claim_id"], actor=actor)["approved"])
         instruction = f"plan {job['id']} website example"
         with ThreadPoolExecutor(2) as pool:

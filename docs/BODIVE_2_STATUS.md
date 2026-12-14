@@ -1,4 +1,12 @@
-# BODIVE | Fase 16 · Studio avanzado
+# BODIVE | Fase 17 · Review avanzado
+
+15 de diciembre de 2026. Base [PR #53](https://github.com/maxclaver-tech/Bodive/pull/53), commit `5ff3f8f`. [Guía de Review](review.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Política 2. Review lee directamente los archivos de Studio, contrasta Research y Finance y puede bloquear fabricación, simulaciones, campañas y entregas vinculadas. Informes por versión, campaña y equipo. Sin nuevas dependencias, permisos, servicios ni modelos de IA.
+- Piloto privado de rentabilidad mensual v2, evaluado con las funciones de Studio desactivadas. Pasaron siete controles técnicos, incluidas 820 fórmulas. **Rechazado, 35/100**. Una sola procedencia de demanda, sin intención de compra independiente. Faltan pruebas de fuentes, uso, seguridad, derechos, riesgos, ajuste, afirmaciones y economía. Sin nueva orden de fabricación.
+- Validación local de 266 pruebas con 21 reservadas a CI. Ver el flujo del commit integrado para PostgreSQL y Chrome. El piloto conservó el historial, reutilizó el dictamen idéntico y no creó asientos ni autorizaciones. Sin liquidaciones disponibles para calibrar ni beneficio demostrado.
+
+## Historial de fase 16 · Studio avanzado
 
 14 de diciembre de 2026. Base [PR #52](https://github.com/maxclaver-tech/Bodive/pull/52), commit `942d583`. [Guía de Studio](studio.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 

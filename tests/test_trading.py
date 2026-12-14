@@ -163,7 +163,7 @@ class TradingTests(unittest.TestCase):
     def test_open_lot_and_cumulative_limit_after_sale(self):
         self.ready()
         self.cmd(self.entry)
-        _, instruction = fixture(self.db, cost=9301, price=12000)
+        _, instruction = fixture(self.db, cost=9301, price=14000)  # Keep the capacity test viable at −20%.
         second = self.cmd(instruction)
         self.assertTrue(audit(self.db, second["review_task"])["approved"])
         with self.assertRaisesRegex(Refused, "abierto"):

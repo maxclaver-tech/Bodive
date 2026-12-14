@@ -245,9 +245,9 @@ class Memory:
             is_store_dashboard = row["kind"] == "publish" and payload.get("purpose") == STORE_DASHBOARD
             if store_dashboard != is_store_dashboard:
                 raise Refused("Usa /storehandoff para esta operación de Gumroad")
-            if is_store_dashboard and payload["operation"] in ("file", "draft"):
-                from .review import check_handoff
-                check_handoff(query, {"sha256": payload["sha256"], "dossier_id": payload.get("dossier_id")})
+            if is_store_dashboard or is_store_visibility:
+                from .review_operations import guard_store
+                guard_store(query, payload)
             if row["kind"] == "publish" and not (is_store_visibility or is_store_dashboard) and (
                 self.mode == "live" or payload.get("purpose") == "manual_publication_review"
             ):

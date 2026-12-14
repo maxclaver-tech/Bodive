@@ -153,7 +153,7 @@ def review_scope(q, report):
         return dict(quote=None, blocks=["risk"], current=False)
     current = _current(row, report)
     return dict(quote=row["id"], blocks=row["blocks"] if current else ["risk"],
-                current=current, finance=row["finance"], simulated=True,
+                current=current, finance=row["finance"], schedule=row["schedule"], simulated=True,
                 stress_minus_20_cents=row["stress_minus_20_cents"])
 
 
