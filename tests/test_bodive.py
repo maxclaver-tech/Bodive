@@ -98,6 +98,28 @@ class MemoryContract:
             self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
             self.assertEqual(q("select count(*) as n from ledger").fetchone()["n"], 0)
 
+    def test_strategy_competition_and_reassignment(self):
+        from bodive import company, studio
+        from test_strategy import project
+        from test_company import study, drain
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        first = project(self.memory, "Practice A", 3000, 100)
+        second = project(self.memory, "Practice B", 2000, 100)
+        study(self.memory)
+        def command(text):
+            return company.command(self.memory, text, actor)
+        self.assertEqual(command("portfolio")["projects"][0]["dossier_id"], first)
+        command("cancel "+first+" 0 CONFIRMO")
+        with ThreadPoolExecutor(2) as pool:
+            batches = list(pool.map(lambda _: company.run(self.memory), range(2)))
+        builds = [r for batch in batches for r in batch["decisions"] if r["action"] == "build"]
+        self.assertEqual([r["subject"] for r in builds], [second])
+        drain(self.memory)
+        self.assertEqual(len(studio.catalog(self.memory)), 1)
+        self.assertIn("aplazado", command("board"))
+        self.assertFalse(command("pending"))
+        self.assertEqual(self.memory.report()["committed_cents"], 0)
+
     def test_company_single_delivery_under_concurrent_cycles(self):
         from bodive import campaigns, company, studio
         from test_company import study, attest, drain

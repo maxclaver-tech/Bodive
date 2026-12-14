@@ -4,7 +4,7 @@ from datetime import timedelta
 import json
 
 from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming,
-               research, review, settlements, studio, tasks, trading)
+               research, review, settlements, strategy, studio, tasks, trading)
 from .memory import BoundMemory, Refused, now
 
 STEP_LIMIT = 4
@@ -16,8 +16,8 @@ HELP = """Director · coordinación interna
 /company memory [departamento] · /company report day|week|month
 /company team · /company inbox EQUIPO · /company cases · /company seen ID
 /company alerts on|off · informes y avisos privados
-Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo."""
-SOURCES = ("discovery_snapshot", "research_brief", "research_source", "research_report",
+Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo.\n""" + strategy.HELP
+SOURCES = ("strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
            "local_queue_state", "studio_version", "review_note", "review_outcome", "review_report",
            "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign",
            "trading_quote", "trading_exit", "gaming_check", "gaming_proposal", "approval_requested",
@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 13]
+    return [day, count, 14]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -44,7 +44,7 @@ def _action(departments, action, subject, priority, reason, version):
                 priority=max(0, min(12, priority)), reason=reason)
 
 
-def _strategy(q, cash, catalog, records):
+def _strategy(cash, catalog, records, results):
     """Learn by audience. Cash is partitioned by product, never by unverified claims."""
     weights = Counter()
     for dossier, product in catalog.items():
@@ -54,21 +54,29 @@ def _strategy(q, cash, catalog, records):
         positive = bucket["profit_cents"] > 0 and not bucket["refunds_cents"]
         weights[product["audience"].casefold()] += 2 if positive else -3
     for row in records.values():
-        if campaigns._result(q, row)["action"] in {"retire", "pause"}:
+        if results[row["id"]]["action"] in {"retire", "pause"}:
             weights[row["audience"].casefold()] -= 1
     return {k: max(-3, min(2, n)) for k, n in weights.items()}
 
 
-def _plan(db, q, jobs, cash):
+def _plan(db, q, jobs, cash, *, focus=None, projects=None):
     catalog = {v["dossier_id"]: v for v in sorted(studio._versions(q), key=lambda v: v["version"])}
     records = campaigns._records(q)
-    weights = _strategy(q, cash, catalog, records)
+    results = {r["id"]: campaigns._result(q, r) for r in records.values()}
+    weights = _strategy(cash, catalog, records, results)
     candidates = []
+    if projects is None:
+        projects = {}
+    states = strategy.controls(q)
+    pilots = strategy.campaign_signals(records, results)
+    current = None
     failures = Counter(row["subject"] for row in reports.recent(q, limit=64)
                        if row["outcome"] in {"paused", "retry"})
 
     def add(*args):
-        candidates.append(_action(*args))
+        action = _action(*args)
+        if strategy.route(current, action):
+            candidates.append(action)
 
     for item in jobs.values():
         if item["state"] == "failed":
@@ -88,7 +96,7 @@ def _plan(db, q, jobs, cash):
                 [(r["topic"], r["status"], r.get("recurring")) for r in rows])
 
     for row in records.values():
-        result = campaigns._result(q, row)
+        result = results[row["id"]]
         if result["action"] not in {"pending", "observe"}:
             add("marketing finance research", "feedback", row["id"], 9,
                 result["action"], [result["action"], result["matched_retained"], result["metrics"]])
@@ -104,15 +112,18 @@ def _plan(db, q, jobs, cash):
     # Active tasks and settled products remain eligible even outside the research window.
     dossiers = list(catalog)
     for task in jobs.values():
-        link = task.get("binding", {})
-        if task["state"] in tasks.ACTIVE and link.get("report_id"):
-            dossiers.append(research.show(db, link["report_id"])["dossier_id"])
+        if task["state"] in tasks.ACTIVE:
+            linked = strategy.linked(q, task)
+            if linked:
+                dossiers.append(linked)
     for row in q("select detail from events where name in ('research_brief','research_source',"
                  "'research_report','gaming_check','trading_quote') order by created_at desc,id desc limit 128"):
         dossiers.append(json.loads(row["detail"])["dossier_id"])
         if len(set(dossiers)-set(catalog)) >= WINDOW:
             break
 
+    if focus and any(r["dossier_id"] == focus for r in finance._events(q, "research_brief")):
+        dossiers.append(focus)
     for key in dict.fromkeys(dossiers):
         study = research._build(db, key, q)
         context = review._context(study)
@@ -123,7 +134,11 @@ def _plan(db, q, jobs, cash):
         penalty = min(2, failures[key])
         priority = research.adjusted_priority(study["priority"], shift - penalty)
         reason = f"Research {study['priority']} · resultados {shift:+d} · fallos -{penalty}"
+        current = projects[key] = strategy.project(
+            q, cash, study, product, quote, states.get(key, {}),
+            pilots.get(product["product_id"], []) if product else [], priority)
         if game and not gaming.valid(game):
+            current["risks"].append("derechos caducados o revocados")
             add("gaming research", "hold", key, 9, "derechos caducados o revocados", game["id"])
             continue
 
@@ -159,8 +174,10 @@ def _plan(db, q, jobs, cash):
                     f"Neto {bucket['profit_cents']} céntimos · ajuste de audiencia {shift:+d}", bucket)
             if _review_step(q, jobs, study, task, "studio", add, product):
                 continue
-            if (not any(row["product_id"] == product["product_id"] for row in records.values())
-                    and sum(row["state"] != "closed" for row in records.values()) < 2):
+            if not current["campaigns"]:
+                if sum(row["state"] != "closed" for row in records.values()) >= 2:
+                    current["next_step"] = "esperar hueco de campaña"
+                    continue
                 # Reconsider a blocked channel only when relevant evidence or occupancy changes.
                 verdict = review._latest(q, task)
                 options = campaigns._channels(q, records, study, task)
@@ -324,7 +341,9 @@ def _cycle(memory, delivery):
                 generated.append(data)
         usage = _usage(q, day)
         capacity = max(0, min(STEP_LIMIT, DAILY_LIMIT-len(usage)))
-        agenda, weights = _plan(db, q, jobs, cash) if capacity else ([], state.get("weights", {}))
+        projects = {}
+        agenda, weights = (_plan(db, q, jobs, cash, projects=projects) if capacity
+                           else ([], state.get("weights", {})))
         for job in recovered:
             agenda.append(_action(job["department"], "recovered", job["id"], 12, job["error"], job["revision"]))
         decisions = []
@@ -334,7 +353,7 @@ def _cycle(memory, delivery):
         # Redistribute spare slots. A department cannot starve the others in a burst.
         assigned = Counter(t["department"] for t in jobs.values() if t["state"] == "claimed")
         while agenda and capacity:
-            action = max(agenda, key=lambda a: (a["priority"]-3*assigned[exchange.receiver(a)], a["key"]))
+            action = max(agenda, key=lambda a: strategy.order(a, assigned))
             agenda.remove(action)
             if review._get(q, "company_decision", action["key"]):
                 continue
@@ -353,10 +372,18 @@ def _cycle(memory, delivery):
             assigned[exchange.receiver(item)] += 1
             backlog |= item["outcome"] == "retry"
             builds += int(item["action"] == "build" and item["outcome"] == "done")
+        # Record changes in scarce capacity allocation, never a repeated narrative.
+        plan_id = state.get("strategy_id")
+        if capacity:
+            priorities = {k: {f: p[f] for f in ("priority", "impact_cents", "hold", "next_step", "cancelled")}
+                          for k, p in projects.items()}
+            plan_id = review._digest(priorities)
+            if plan_id != state.get("strategy_id") and not review._get(q, "strategy_plan", plan_id):
+                review._save(q, "strategy_plan", plan_id, dict(projects=priorities, authorized_cents=0))
         wake = min([t["lease_until"] for t in jobs.values() if t["state"] == "claimed"]
                    + [(clock+timedelta(minutes=5 if backlog else 1440)).isoformat()])
         db.audit(q, "company_cycle", signal=signal, wake=wake, processed=len(decisions), at=clock.isoformat(),
-                 weights=weights, recovered=len(recovered))
+                 weights=weights, strategy_id=plan_id, recovered=len(recovered))
         message = reports.notice(q, generated, decisions, cash["budget"]) if delivery else None
         return dict(idle, processed=len(decisions), decisions=decisions, recovered=len(recovered),
                     reports=[r["id"] for r in generated]), message
@@ -379,6 +406,22 @@ def command(memory, instruction, actor="simulation"):
         return run(memory)
     with memory.transaction() as q:
         db = _bound(memory, q)
+        if args[0] in {"cancel", "reopen"}:
+            return strategy.control(db, q, args, actor)
+        if args[0] in {"board", "portfolio", "invest"}:
+            cash, jobs = finance.report(db), tasks._tasks(q)
+            key = args[1] if len(args) > 1 else None
+            projects = {}
+            _plan(db, q, jobs, cash, focus=key, projects=projects)
+            if args[0] == "invest":
+                return strategy.invest(db, q, args, projects, cash)
+            if args[0] == "portfolio" and len(args) <= 2:
+                return strategy.portfolio(db, q, projects, cash, key)
+            if args == ["board"]:
+                day = now().date()
+                return strategy.board(strategy.overview(db, q, cash, projects, jobs, day,
+                                      _usage(q, day.isoformat()), DAILY_LIMIT))
+            raise Refused(HELP)
         if args == ["team"]:
             return exchange.metrics(db, q, finance.report(db))
         if args == ["cases"]:

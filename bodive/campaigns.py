@@ -30,19 +30,22 @@ def _save(db, q, row):
     db.audit(q, "marketing_campaign", **row)
 
 
-def _approved(db, q, task):
+def _approved(db, q, task, *, historical=False):
     if not review.current_approval(q, task):
         raise Refused("Falta aprobación vigente de Review para esta versión")
     verdict = review._latest(q, task)
     item = studio.lookup(db, verdict["product_id"], verdict["version"])
+    from .strategy import controls
+    if not historical and controls(q).get(item["dossier_id"], {}).get("cancelled"):
+        raise Refused("Proyecto cancelado en la cartera de Director")
     review.check_handoff(q, dict(sha256=item["candidate_sha256"], dossier_id=item["dossier_id"]))
     if item["review_id"] != task or verdict["technical"]["candidate_sha256"] != item["candidate_sha256"]:
         raise Refused("Versión de Review incompatible")
     return verdict, item
 
 
-def _current(db, q, row):
-    verdict, item = _approved(db, q, row["task"])
+def _current(db, q, row, *, historical=False):
+    verdict, item = _approved(db, q, row["task"], historical=historical)
     if verdict["id"] != row["verdict"] or item["candidate_sha256"] != row["sha256"]:
         raise Refused("Ha cambiado el dictamen. Cierra y vuelve a planificar.")
 
@@ -169,7 +172,7 @@ def _posted(db, q, row, proof):
     if row["state"] != "handed_off":
         raise Refused("Falta la entrega autorizada")
     db.check_claim(row["approval"], {"publish"})
-    _current(db, q, row)
+    _current(db, q, row, historical=True)
     db.finish(row["approval"], 0, "https://gumroad.com/dashboard/utm_links#" + _proof(proof),
               marketing_checked=True)
     row.update(state="observing", posted=now().isoformat(), publication_proof=proof)

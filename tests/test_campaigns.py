@@ -187,6 +187,29 @@ class CampaignTests(unittest.TestCase):
         finance.command(self.m, "refund order1 850 debit1 CONFIRMO")
         self.assertFalse(company.command(self.m, "team")["target_met"])
 
+    def test_cancelled_project_cannot_consume_existing_approval(self):
+        from bodive import company
+        self.prepare()
+        self.approve()
+        company.command(self.m, "cancel "+self.fixture.key+" 0 CONFIRMO")
+        with self.assertRaises(Refused):
+            self.cmd("handoff "+self.key)
+        self.assertEqual(self.m.get(self.approval)["status"], "approved")
+        company.command(self.m, "reopen "+self.fixture.key+" 1 CONFIRMO")
+        self.assertFalse(self.cmd("handoff "+self.key)["published"])
+
+    def test_strategy_monthly_goal_needs_attribution_and_reverses(self):
+        from bodive import company
+        self.start()
+        self.cmd(f"metrics {self.key} {self.day} 3 - - 1 0 ref-count01 CONFIRMO")
+        finance.command(self.m, f"sample {self.fixture.key} 1 studio store order1 USD 1000")
+        finance.command(self.m, "settle order1 900 50 0 850 transfer bank1 USD 1000 CONFIRMO")
+        self.assertIn("meta pendiente", company.command(self.m, "board"))
+        self.cmd(f"match {self.key} order1 ref-matched CONFIRMO")
+        self.assertIn("meta cumplida", company.command(self.m, "board"))
+        finance.command(self.m, "refund order1 850 debit1 CONFIRMO")
+        self.assertIn("meta pendiente", company.command(self.m, "board"))
+
     def test_channel_comparisons_require_single_variable_and_evidence(self):
         left = dict(id="a", channel="linkedin", strategy="example", audience="Teachers", listing="one",
                     mature=True, metrics=organic.measure(100, None, None, 2, 1), action="goal_met")

@@ -1,4 +1,13 @@
-# BODIVE | Fase 13 · Colaboración
+# BODIVE | Fase 14 · Dirección estratégica
+
+14 de diciembre de 2026. Base [PR #50](https://github.com/maxclaver-tech/Bodive/pull/50), commit `33d9cf7`. [Cuadro y reglas](strategy.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Director usa el mismo supervisor, los eventos y los controles de gasto. Gestiona prioridades, capacidad, riesgos, metas y revisión de inversiones sin ejecutar operaciones comerciales.
+- **Simulación aislada**. Tres proyectos con impacto adverso de 13 EUR, 6 EUR y −0,50 EUR. Studio recibió primero el de 13 EUR y el de 6 EUR al día siguiente simulado. En otra prueba la cancelación del primero liberó el turno para el segundo. Dos supervisores concurrentes produjeron una sola versión.
+- **Validación local**. 252 pruebas en SQLite y PostgreSQL desechable, incluidas las 239 anteriores. Se comprobaron la reversión de la meta por devolución, los límites de reinversión, la conservación de permisos y el bloqueo de entregas en proyectos cancelados.
+- **Punto de partida real anterior a la integración**. Dos dosieres históricos sin ficha de Research, sin campañas registradas ni asientos de caja. Persisten reservas por conciliar y la acreditación de copia de producción de fase 12. El piloto no acredita ventas, margen real ni rentabilidad.
+
+## Historial de fase 13 · Colaboración
 
 14 de diciembre de 2026. Base de fase 12 en [PR #49](https://github.com/maxclaver-tech/Bodive/pull/49), commit `6823e59`. [Protocolo y límites](company.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 
