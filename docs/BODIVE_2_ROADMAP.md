@@ -15,7 +15,13 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 9. BODIVE Trading | [Reventa digital simulada](trading.md), análisis de proveedores y precios, dictamen por oferta, inventario y resultados sin gasto. |
 | 10. BODIVE Gaming | [Análisis sectorial](gaming.md), condiciones vigentes, derechos por canal y propuestas para Studio o Trading en simulación. |
 | 11. Coordinación | [Director por eventos](company.md), memoria compartida y por departamento, prioridades según resultados, recuperación, informes y avisos de autorización. |
+| 12. Certificación | [Verificación de los ocho equipos y las 17 pruebas](BODIVE_2_STATUS.md), recuperación aislada y [mantenimiento](BODIVE_2_CONTINUITY.md). |
 
-Fases 1 a 11 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Piloto real pendiente de una versión elegible. Fase 12 sin iniciar.
+## Operación supervisada tras la fase 12
 
-El encargo de Dirección sustituyó la prioridad anterior de la fase 2. Siguen pendientes el diagnóstico por etapa de los avisos de sondeo, la medición del respaldo antes de cambiar su frecuencia y la conciliación comercial de visitas, pedidos, devoluciones, cobros y gastos reales.
+1. Mantener el servicio existente y confirmar versión, ejecución, salud y copias. La restauración sintética se probó. Falta acreditar la disponibilidad de una copia de producción.
+2. Conciliar las reservas históricas y facturas de infraestructura antes de tomar decisiones de inversión. No deducir saldo ni rentabilidad de la ausencia de asientos.
+3. Priorizar una sola oportunidad con demanda y costes contrastados. La ficha histórica y el piloto privado rechazado son distintos. Ninguno habilita por sí mismo una campaña.
+4. Si Review aprueba una versión y Finance confirma margen, preparar un experimento orgánico con un único canal, alcance y enlace medibles. Exigir autorización antes de publicar o contactar. Contrastar el primer pedido, entrega, comisión, cobro y posibles devoluciones antes de escalar.
+
+Cierre del alcance técnico de BODIVE 2.0 con reservas operativas y comerciales. La automatización interna no acredita beneficios ni sustituye la intervención del propietario.

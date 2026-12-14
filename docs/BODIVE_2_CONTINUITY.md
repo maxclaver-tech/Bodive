@@ -2,6 +2,18 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
+## Mantenimiento tras la fase 12
+
+- **Diario.** En el chat privado revisar `/company status`, `/company pending`, `/pending` y `/shop`. Separar aprobaciones nuevas de gastos tomados pendientes de conciliación. Usar `/company memory` para conocer la razón de una espera. Sin novedades no se espera otra decisión.
+- **Semanal.** Revisar `/company report week`, `/marketing eligible`, evidencias vencidas y fallos repetidos. Verificar el último respaldo del esquema y su retención en el panel autorizado. No asumir cobertura por un estado saludable. Las copias deben permanecer cifradas, restringidas y fuera del repositorio.
+- **Mensual.** Contrastar `/company report month` con facturas, comisiones, devoluciones y abonos. No sumar informes solapados. Revisar la utilidad de cada canal y ajustar prioridades sin modificar los permisos.
+- **Despliegue.** Comparar SHA de `main`, CI y servicio Render. Esperar estado `live` y una línea posterior `Automatic check telegram=ok director=ok`. No forzar mensajes ni actividad comercial. Cero decisiones puede ser correcto. Para fallos revisar `stage`, categoría, hora e instancia. Comparar el sondeo de Actions con Render. `lock_busy` significa que otro proceso tenía el turno. El sondeo de Actions por sí solo no ejecuta el ciclo completo.
+- **Incidente.** Usar `/stop` si hay riesgo, comprobar control y operaciones tomadas, conservar evidencias y no repetir acciones de resultado incierto. Ante regresión confirmar el último SHA probado antes de revertir. Conciliar y revisar el estado antes de reanudar. Volver a comprobar la configuración de exploración diaria después de una parada.
+
+### Ensayo de restauración
+
+En un entorno Unix no privilegiado con Python 3.12, dependencias cloud y binarios PostgreSQL de una misma versión en PATH, ejecutar desde la raíz `PYTHONPATH=. python3.12 tests/restore_drill.py -v`. El ensayo usa solo datos ficticios en un clúster efímero de bucle local. No acepta una base externa. Crea un volcado del esquema, lo restaura en otra base del mismo clúster y compara las cinco tablas, RLS, parada, cursor, cola, reservas y bloqueo de reutilización. No valida una copia del proveedor ni recrea roles de otro clúster. Para una recuperación real, validar primero una copia autorizada en aislamiento, sin worker ni envíos, y contrastar el libro y las operaciones posteriores a la copia antes de reactivar. No restaurar sobre producción durante una prueba.
+
 ## Coordinar la empresa
 
 Empezar por `/company status`, `/company memory` y `/company pending`. Consultar la [guía del ciclo](company.md) antes de intervenir en la cola. La última señal, decisiones e informes están en los eventos `company_cycle`, `company_decision` y `company_report`. No duplicar órdenes ni repetir una autorización consumida. Las tareas manuales pendientes, la legitimidad documental y la conciliación de caja requieren pruebas. Los avisos privados adicionales se activan con `/company alerts on`.
