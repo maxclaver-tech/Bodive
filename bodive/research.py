@@ -264,6 +264,9 @@ def rank(memory):
     items = {}
     changed = set()
     with memory.transaction() as query:
+        cycle = query("select detail from events where name='company_cycle' "
+                      "order by created_at desc,id desc limit 1").fetchone()
+        weights = json.loads(cycle["detail"])["weights"] if cycle else {}
         for row in query("select id,name,detail from events where created_at>=? and name in "
                          "('research_report','research_source','market_observation',"
                          "'competition_snapshot','community_snapshot') order by created_at desc,id desc",
@@ -275,7 +278,14 @@ def rank(memory):
             elif key not in items and key not in changed:
                 items[key] = {field: data[field] for field in
                               ("product", "priority", "confidence", "decision", "dossier_id")}
-    return sorted(items.values(), key=lambda r: (-r["priority"], r["product"], r["dossier_id"]))
+                shift = weights.get(data["hypotheses"]["customer"].casefold(), 0)
+                items[key]["effective_priority"] = adjusted_priority(data["priority"], shift)
+    return sorted(items.values(), key=lambda r: (-r["effective_priority"], r["product"], r["dossier_id"]))
+
+
+def adjusted_priority(priority, shift):
+    # Evidence gates and the Director's original binding never change.
+    return max(1, min(12, priority + shift)) if priority else 0
 
 
 def command(memory, instruction, http=None):
@@ -304,7 +314,7 @@ def format_response(data):
     if isinstance(data, str):
         return data
     if isinstance(data, list):
-        return "\n".join(f"P{r['priority']} · {r['product']} · {r['confidence']} · {r['decision']}\n"
+        return "\n".join(f"P{r.get('effective_priority', r['priority'])} · {r['product']} · {r['confidence']} · {r['decision']}\n"
                          f"{r['dossier_id']}" for r in data[:20]) or "Sin informes vigentes de hoy. Usa /research report ID"
     h, e, demand = data["hypotheses"], data["estimates"], data["demand"]
     trend = demand["trend"]

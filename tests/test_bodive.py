@@ -68,6 +68,38 @@ class MemoryContract:
                 self.assertEqual(store_watch.claim(self.memory), "sales")
             self.assertFalse(store_watch.claim(self.memory))
 
+    def test_company_single_delivery_under_concurrent_cycles(self):
+        from bodive import campaigns, company, studio
+        from test_company import study, attest, drain
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        study(self.memory)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _: company.run(self.memory), range(2)))
+        drain(self.memory)
+        catalog = studio.catalog(self.memory)
+        self.assertEqual(len(catalog), 1)
+        attest(self.memory, catalog[0]["review_id"], actor)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _: company.run(self.memory), range(2)))
+        drain(self.memory)
+        drafts = campaigns.command(self.memory, "list", actor)
+        self.assertEqual([r["state"] for r in drafts], ["draft"])
+        self.assertEqual(self.memory.report()["committed_cents"], 0)
+        with self.memory.transaction() as q:
+            self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
+            self.assertEqual(q("select count(*) as n from events where name='company_report'").fetchone()["n"], 3)
+        alerts = Mock()
+        company.command(self.memory, "alerts on", actor)
+        approval = self.memory.propose("expense", {}, 200)
+        company.run(self.memory, alerts)
+        company.run(self.memory, alerts)
+        if self.memory.mode == "live":
+            alerts.send.assert_called_once()
+            self.assertIn(approval["id"], alerts.send.call_args.args[0])
+        else:
+            alerts.send.assert_not_called()
+        self.assertEqual(self.memory.get(approval["id"])["status"], "pending")
+
     def test_gaming_joint_review_single_proposal(self):
         from bodive import gaming, trading
         from test_gaming import scenario, audit

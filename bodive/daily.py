@@ -27,6 +27,12 @@ def run(memory, telegram):
         identifier = memory.record_discovery(snapshot)
         candidates = changes(prior["snapshot"] if prior else None,snapshot)
         memory.check_running()
+        if prior and not candidates:
+            def coverage(sample):
+                return {r["topic"]: r["status"] for r in sample["candidates"]}
+            if coverage(prior["snapshot"]) == coverage(snapshot):
+                memory.daily_outcome("unchanged", identifier)
+                return True
         unavailable = sum(r["status"]!="sampled" for r in snapshot["candidates"])
         lines = ["BODIVE · Informe diario",snapshot["collected_at"],
                  "Señales públicas nuevas respecto al último informe; no ventas verificadas.",

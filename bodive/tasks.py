@@ -12,6 +12,8 @@ from .memory import BUDGET_CENTS, Refused, now
 
 DEPARTMENTS = ("research", "studio", "review", "finance", "marketing", "trading", "gaming")
 LEASE = timedelta(hours=2)
+MAX_CLAIMED = 3
+MAX_RECOVERIES = 2
 ACTIVE = {"pending", "claimed", "failed"}
 ELIGIBLE = {"internal", "approved", "claimed", "done"}
 
@@ -132,7 +134,23 @@ def check_assignment(query, approval_id, timestamp):
             return
 
 
-def claim(memory, department=None, message_id=None):
+def recover(memory, query, jobs, timestamp):
+    """Release leases only. Never replay a payment or a consumed authorization."""
+    recovered = []
+    for task in jobs.values():
+        if task["state"] != "claimed" or task["lease_until"] > timestamp:
+            continue
+        exhausted = task["recoveries"] >= MAX_RECOVERIES
+        task.update(state="failed" if exhausted else "pending",
+                    recoveries=task["recoveries"] + int(not exhausted),
+                    failures=task["failures"] + int(exhausted),
+                    claim_id=None, lease_until=None, error="lease_limit" if exhausted else "interrupted")
+        _save(memory, query, task)
+        recovered.append(task)
+    return recovered
+
+
+def claim(memory, department=None, message_id=None, *, target=None):
     if department is not None and department not in DEPARTMENTS:
         raise Refused("Departamento inválido")
     with memory.transaction() as query:
@@ -147,21 +165,16 @@ def claim(memory, department=None, message_id=None):
                 key = json.loads(previous["detail"])["task"]
                 return _view(query, tasks, tasks[key], timestamp) if key else None
         candidates = []
-        recovered = []
+        recover(memory, query, tasks, timestamp)
+        capacity = sum(t["state"] == "claimed" for t in tasks.values()) < MAX_CLAIMED
         for task in tasks.values():
-            if task["state"] == "claimed" and task["lease_until"] <= timestamp:
-                # A new claim can only reconcile a consumed approval, never repeat it.
-                task.update(state="pending", recoveries=task["recoveries"] + 1,
-                            claim_id=None, lease_until=None, error="interrupted")
-                recovered.append(task)
+            if not capacity or (target is not None and task["id"] != target):
+                continue
             if (department is None or task["department"] == department) and task["state"] == "pending":
                 if _view(query, tasks, task, timestamp)["ready"]:
                     candidates.append(task)
         task = min(candidates, key=lambda item: (-item["priority"], item["created"], item["id"]),
                    default=None)
-        for interrupted in recovered:
-            if interrupted is not task:
-                _save(memory, query, interrupted)
         if message_id is not None:
             query("insert into events values (?, ?, ?, ?)", "director-next-" + str(message_id),
                   timestamp, "director_next", json.dumps({"task": task["id"] if task else None}))

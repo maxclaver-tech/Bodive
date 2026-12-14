@@ -266,6 +266,11 @@ def check_handoff(query, scope):
 
 def run(memory, task, turn=None, *, actor="simulation"):
     _actor(memory, actor)
+    return _evaluate(memory, task, turn, actor)
+
+
+def _evaluate(memory, task, turn, actor):
+    """Recompute the rubric only. The coordinator can never supply attestations."""
     with memory.transaction() as query:
         memory.require_running(query)
         db = BoundMemory(query)

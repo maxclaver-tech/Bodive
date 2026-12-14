@@ -14,7 +14,8 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 8. BODIVE Marketing | Piloto orgánico supervisado, enlaces UTM, cortes atribuidos, contraste con Finance y análisis por canal y variante. Solo para versiones aprobadas por Review. |
 | 9. BODIVE Trading | [Reventa digital simulada](trading.md), análisis de proveedores y precios, dictamen por oferta, inventario y resultados sin gasto. |
 | 10. BODIVE Gaming | [Análisis sectorial](gaming.md), condiciones vigentes, derechos por canal y propuestas para Studio o Trading en simulación. |
+| 11. Coordinación | [Director por eventos](company.md), memoria compartida y por departamento, prioridades según resultados, recuperación, informes y avisos de autorización. |
 
-Fases 1 a 10 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Piloto real pendiente de una versión elegible. Fase 11 sin iniciar.
+Fases 1 a 11 implementadas y probadas. El piloto v1 queda rechazado para comercialización. Priorizar evidencia de demanda, derechos, uso, riesgos y costes antes de volver a evaluarlo. Calibrar umbrales con resultados reales cuando estén disponibles. Piloto real pendiente de una versión elegible. Fase 12 sin iniciar.
 
 El encargo de Dirección sustituyó la prioridad anterior de la fase 2. Siguen pendientes el diagnóstico por etapa de los avisos de sondeo, la medición del respaldo antes de cambiar su frecuencia y la conciliación comercial de visitas, pedidos, devoluciones, cobros y gastos reales.

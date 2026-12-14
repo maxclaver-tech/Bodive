@@ -1,6 +1,10 @@
-# BODIVE 2.0 | Estado de fase 10
+# BODIVE 2.0 | Estado de fase 11
 
-13 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing, Trading y Gaming. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 11 sin iniciar.
+14 de diciembre de 2026. Base de la fase 1 en [PR #37](https://github.com/maxclaver-tech/Bodive/pull/37). Consulta la [continuidad](BODIVE_2_CONTINUITY.md) para operar Director, Research, Studio, Review, Finance, Gumroad, Marketing, Trading y Gaming. [Hoja de ruta](BODIVE_2_ROADMAP.md) actualizada. Fase 12 sin iniciar.
+
+## Coordinación empresarial
+
+[Director](company.md) coordina los equipos con eventos, límites, memoria, recuperación e informes de periodos cerrados. No realiza gastos, publicaciones ni llamadas a modelos. Las alertas adicionales son opcionales. En el ensayo aislado se comprobó la secuencia desde Research hasta Marketing y la reevaluación por cobro y devolución. Ningún importe de prueba forma parte del negocio real. El 14 de diciembre, antes del despliegue, Supabase registraba 18 exploraciones, cero dosieres estructurados de Research y cero liquidaciones de Finance. Sin demanda validada en la última exploración.
 
 ## Gaming
 
