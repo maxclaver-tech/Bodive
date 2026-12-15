@@ -1,4 +1,12 @@
-# BODIVE | Fase 19 · Marketing avanzado
+# BODIVE | Fase 20 · Trading avanzado
+
+15 de diciembre de 2026. Base [PR #56](https://github.com/maxclaver-tech/Bodive/pull/56), commit `9a7119b`. [Trading](trading.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Siete categorías investigadas. Reutiliza Research, Review, Finance y Director. Compara precios publicados, calcula equilibrio y plazo condicional, verifica procedencia y restricciones declaradas, reserva capital virtual y registra resultados por proveedor y categoría. Ninguna compra habilitada. Sin servicio nuevo, credenciales, contactos ni gasto.
+- El ejemplo .com a 20 EUR cambia de +8,51 a −5,78 EUR tras una renovación antes de impuestos y otros costes. Simulación sin comprador ni demanda demostrada. No se recomienda adquirir. La reventa de creaciones ajenas en Gumroad queda bloqueada.
+- 296 pruebas locales superadas y 23 de PostgreSQL y navegador reservadas a CI. Verificar el flujo del commit integrado. Sin operaciones reales, importaciones ni interferencia con BTC/EUR.
+
+## Historial de fase 19 · Marketing avanzado
 
 15 de diciembre de 2026. Base [PR #55](https://github.com/maxclaver-tech/Bodive/pull/55), commit `0bcb55d`. [Guía de Marketing](marketing.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 

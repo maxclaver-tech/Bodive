@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 19]
+    return [day, count, 20]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -106,6 +106,7 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
         if result["action"] not in {"pending", "observe"}:
             add("marketing finance research", "feedback", row["id"], 9,
                 result["action"], [result["action"], result["matched_retained"], result["metrics"], result["attribution"]])
+    trade_history = trading._history(q)
     for result in finance._events(q, "trading_exit"):
         quote = trading._get(q, result["id"])
         teams = "trading gaming" if quote.get("gaming") else "trading"
@@ -140,6 +141,8 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
         penalty = min(2, failures[key])
         market = intelligence.evaluate(study, evidence[key])
         delta = market["shift"]
+        if quote:
+            penalty += trading.resale.rank(quote, trade_history)["penalty"]
         priority = research.adjusted_priority(study["priority"], shift - penalty + delta)
         reason = f"Research {study['priority']} · resultados {shift:+d} · fallos -{penalty} · mercado {delta:+d}"
         current = projects[key] = strategy.project(

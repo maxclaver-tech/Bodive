@@ -2,7 +2,13 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
-## Fase 19 · Marketing
+## Fase 20 · Trading
+
+Consultar [Trading](trading.md), `/trading portfolio` y `/trading list`. Verificar CI de main, commit de Render, comprobación automática y señal 20 de `company_cycle` cuando el conector de Supabase responda. Sin migraciones. Revalidar ofertas anteriores con el filtro 2 antes de cualquier simulación nueva. Las bajas siguen disponibles.
+
+No repetir la investigación de las siete categorías sin cambios materiales. El escenario .com sigue bloqueado por ausencia de activo y demanda verificados. No usar Gumroad para reventa. Toda propuesta exige Review y Finance. Mantener separación del laboratorio BTC/EUR y del libro real.
+
+## Historial de fase 19 · Marketing
 
 Verificar CI del commit integrado, revisión activa de Render, comprobación automática y señal 19 de `company_cycle` en Supabase. Sin migraciones. Ver [operación y umbrales](marketing.md). Empezar por `/marketing eligible` y `/marketing list`. Si no hay versión aprobada, mantener el bloqueo y buscar evidencia comercial con Research. La v2 privada de fase 17 permanece rechazada. No importar la simulación ni usar la ficha histórica como sustituto.
 

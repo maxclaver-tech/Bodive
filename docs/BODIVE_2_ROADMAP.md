@@ -23,8 +23,9 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 17. Review avanzado | [Auditoría independiente](review.md) de entregas, fuentes, escenarios, campañas, posventa y equipos. Vetos obligatorios, pruebas de independencia y calibración condicionada a cobros reales. |
 | 18. Finance avanzado | [Control económico](reconciliation.md) con conciliación, reservas, límites de equipo, rentabilidad atribuida, escenarios, desviaciones e informes consolidados. Validar sin operaciones reales. |
 | 19. Marketing avanzado | [Experimentación orgánica](marketing.md) por versión con investigación reutilizada, embudos, ofertas privadas, cobros conciliados y solicitudes internas a Studio. Verificar bloqueos, concurrencia y devoluciones tardías. |
+| 20. Trading avanzado | [Reventa simulada](trading.md) con filtros de origen y canal, comparación de mercados, liquidez, reservas virtuales, trazabilidad y aprendizaje por proveedor y categoría. |
 
-## Operación supervisada tras la fase 19
+## Operación supervisada tras la fase 20
 
 1. Mantener el servicio existente y confirmar versión, ejecución, salud y copias. La restauración sintética se probó. Falta acreditar la disponibilidad de una copia de producción.
 2. Conciliar las reservas históricas y facturas de infraestructura antes de tomar decisiones de inversión. No deducir saldo ni rentabilidad de la ausencia de asientos.
