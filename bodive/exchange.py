@@ -9,6 +9,7 @@ GOAL = "first_retained_profitable_order"
 TEAMS = ("director", *tasks.DEPARTMENTS)
 # Senders/recipients are internal roles. No routing from Telegram text, URLs or evidence.
 ROUTES = {
+    "conversion": ("marketing", "studio"),
     "investigate": ("director", "research"),
     "build": ("research", "studio"),
     "revise": ("review", "studio"),
@@ -73,7 +74,7 @@ def _topic(job):
         if link.get("studio_task"):
             return "check_product"
         return {"trading": "check_trade", "gaming": "check_game"}[link["domain"]]
-    return {"research": "investigate", "signal": "investigate",
+    return {"conversion": "conversion", "research": "investigate", "signal": "investigate",
             "studio": "revise" if link.get("defect") else "build",
             "gaming": "game_proposal", "trading": "simulation"}[role]
 
@@ -206,7 +207,9 @@ def draft(db, q, action):
 
     def prepare():
         # Revalidate the actual handoff even if an earlier consultation was positive.
-        row = campaigns._plan(db, q, records, task, decision["selected"], "example")
+        channel = decision["selected"]
+        strategy = next(r["next_strategy"] for r in channels if r["channel"] == channel)
+        row = campaigns._plan(db, q, records, task, channel, strategy)
         return dict(campaign=row["id"], state=row["state"])
 
     result = _ask(q, action, "prepare", prepare)

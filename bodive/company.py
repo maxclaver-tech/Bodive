@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import timedelta
 import json
 
-from . import (campaigns, company_reports as reports, director, discovery, exchange, finance, gaming, intelligence,
+from . import (campaigns, company_reports as reports, director, discovery, exchange, experiments, finance, gaming, intelligence,
                research, review, review_audit, settlements, strategy, studio, tasks, trading)
 from .memory import BoundMemory, Refused, now
 
@@ -19,7 +19,7 @@ HELP = """Director · coordinación interna
 Sin pagos, IA, publicación ni contacto comercial. /stop detiene el ciclo.\n""" + strategy.HELP
 SOURCES = ("studio_issue", "research_signal", "strategy_control", "dossier_saved", "discovery_snapshot", "research_brief", "research_source", "research_report",
            "local_queue_state", "studio_version", "review_note", "review_outcome", "review_report",
-           "finance_limits", "finance_use", "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign",
+           "finance_limits", "finance_use", "finance_settled", "finance_refund", "finance_pending", "finance_void", "marketing_campaign", "marketing_evidence",
            "trading_quote", "trading_exit", "gaming_check", "gaming_proposal", "approval_requested",
            "approved", "rejected", "operation_completed", "operation_claimed", "hosting_recorded",
            "research_limits", "company_alerts", "shop_dashboard", "resume", "community_snapshot", "competition_snapshot")
@@ -35,7 +35,7 @@ def _signal(q, day):
     # Events are append-only. A quiet worker does not rebuild reports or replay jobs.
     marks = ",".join("?" for _ in SOURCES)
     count = q(f"select count(*) as n from events where name in ({marks})", *SOURCES).fetchone()["n"]
-    return [day, count, 18]
+    return [day, count, 19]
 
 
 def _action(departments, action, subject, priority, reason, version):
@@ -105,7 +105,7 @@ def _plan(db, q, jobs, cash, *, focus=None, projects=None):
         result = results[row["id"]]
         if result["action"] not in {"pending", "observe"}:
             add("marketing finance research", "feedback", row["id"], 9,
-                result["action"], [result["action"], result["matched_retained"], result["metrics"]])
+                result["action"], [result["action"], result["matched_retained"], result["metrics"], result["attribution"]])
     for result in finance._events(q, "trading_exit"):
         quote = trading._get(q, result["id"])
         teams = "trading gaming" if quote.get("gaming") else "trading"
@@ -297,7 +297,8 @@ def _execute(db, q, action):
     if kind == "improve" or (kind == "hold" and action["departments"][0] == "review"):
         return exchange.follow_up(db, q, action)
     if kind == "feedback":
-        return "observed", campaigns._result(q, campaigns._records(q)[key])["advice"]
+        row = campaigns._records(q)[key]
+        return "observed", experiments.record(db, q, row, campaigns._result(q, row))["lesson"]
     return "observed", action["reason"]
 
 

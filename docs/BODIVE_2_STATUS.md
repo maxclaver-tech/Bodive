@@ -1,4 +1,12 @@
-# BODIVE | Fase 18 · Finance avanzado
+# BODIVE | Fase 19 · Marketing avanzado
+
+15 de diciembre de 2026. Base [PR #55](https://github.com/maxclaver-tech/Bodive/pull/55), commit `0bcb55d`. [Guía de Marketing](marketing.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Marketing reutiliza Research y los borradores aprobados. Registra aprendizajes por versión, compara embudos del mismo plazo y atribuye cobros y devoluciones con Finance. Propone mejoras de ficha, primer uso, venta cruzada y paquetes. Las incidencias corroboradas pueden abrir una sola investigación interna para Studio. Sin nuevas dependencias, permisos, publicaciones, contactos, anuncios ni gasto.
+- Consulta previa de producción sin versiones de Studio, eventos de campaña, liquidaciones ni asientos. No hay resultados comerciales atribuibles para calibrar los umbrales. En una copia aislada de la v2 privada, Review mantuvo 35/100 y Marketing bloqueó tanto la preparación como la planificación. La ficha histórica de 12 USD sigue siendo independiente.
+- 289 pruebas locales superadas y 23 reservadas a CI con PostgreSQL y navegador. Diez pruebas nuevas con casos sintéticos y ampliación del piloto compartido. Consultar el flujo del commit integrado. Sin importación de datos ni migración.
+
+## Historial de fase 18 · Finance avanzado
 
 15 de diciembre de 2026. Base [PR #54](https://github.com/maxclaver-tech/Bodive/pull/54), commit `e9e66eb`. [Guía financiera](reconciliation.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 
