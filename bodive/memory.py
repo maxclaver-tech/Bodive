@@ -211,16 +211,16 @@ class Memory:
                         "and expires_at>?", identifier, digest, timestamp).fetchone()
             if row is None:
                 raise Refused("Unknown, expired or already decided approval")
-            if approve:
-                reserved = self.reserved(query, timestamp)
-                if reserved + row["max_cents"] > BUDGET_CENTS:
-                    raise Refused("Approval would exceed the EUR 100 budget")
             verdict = "approved" if approve else "rejected"
             query("update approvals set status=?, decided_by=? where id=?", verdict, actor, identifier)
+            if approve and row["max_cents"]:
+                from .finance_limits import enforce
+                enforce(self, query, timestamp)
             self.audit(query, verdict, id=identifier, actor=actor)
 
     def reserved(self, query, timestamp):
-        return query("""select coalesce(sum(max_cents),0) as total from approvals
+        from .finance_limits import policy
+        return policy(query)["protected_cents"] + query("""select coalesce(sum(max_cents),0) as total from approvals
                      where status='claimed' or (status='approved' and expires_at>?)""",
                      timestamp).fetchone()["total"] + query(
             "select coalesce(sum(cents),0) as total from ledger where kind='expense'"
@@ -234,6 +234,9 @@ class Memory:
                         identifier, timestamp.isoformat()).fetchone()
             if row is None or row["kind"] not in kinds:
                 raise Refused("Operation lacks a current approval of the required type")
+            if row["max_cents"]:
+                from .finance_limits import enforce
+                enforce(self, query, timestamp.isoformat())
             from .tasks import check_assignment
             check_assignment(query, identifier, timestamp.isoformat())
             payload = json.loads(row["payload"])
@@ -558,6 +561,9 @@ class Memory:
             if (row["kind"] == "publish" and json.loads(row["payload"]).get("purpose") == ORGANIC_PLACEMENT
                     and not marketing_checked and not reference.startswith("void:")):
                 raise Refused("Usa /marketing posted para registrar la publicación")
+            if self.mode == "live" and row["kind"] == "claude":
+                from .settlements import operator
+                operator(self, actor or "")
             if manual_cost:
                 from .settlements import operator
                 operator(self, actor or "")
@@ -583,6 +589,8 @@ class Memory:
         if kind == "expense":
             # The same invoice cannot be entered through both legacy and typed commands.
             raw = reference.removeprefix("hosting:").removeprefix("claude:")
+            if query("select 1 from events where id=?", "finance_proof-"+raw).fetchone():
+                raise Refused("Justificante ya utilizado por Finance")
             if query("select 1 from ledger where kind='expense' and reference in (?,?,?)",
                      raw, "hosting:"+raw, "claude:"+raw).fetchone():
                 raise Refused("Reference already recorded")

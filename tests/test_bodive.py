@@ -376,6 +376,33 @@ class MemoryContract:
         tasks.update(self.memory, "f", turn["claim_id"], "done", "test-receipt")
         self.assertEqual(tasks.report(self.memory)["available_cents"], 5000)
 
+    def test_department_and_protected_budget_race(self):
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        def cmd(instruction):
+            return finance.command(self.memory, instruction, actor)
+        cmd("reserve 2000 CONFIRMO")
+        cmd("limit studio 1000 CONFIRMO")
+        proposals = [cmd(f"propose - studio other 600 0 | Test {i}") for i in range(2)]
+
+        def approve(item):
+            try:
+                self.approve(item)
+                return item["id"]
+            except Refused:
+                return None
+
+        with ThreadPoolExecutor(2) as pool:
+            wins = list(filter(None, pool.map(approve, proposals)))
+        self.assertEqual(len(wins), 1)
+        self.assertEqual(cmd("department studio")["headroom_cents"], 400)
+        self.assertEqual(cmd("limits")["budget"]["available_cents"], 7400)
+        self.assertIsNone(approve(cmd("propose - finance other 7401 0 | Test reserve")))
+        self.assertTrue(approve(cmd("propose - finance other 7400 0 | Test at limit")))
+        self.assertEqual(self.memory.report()["available_cents"], 0)
+        self.assertEqual(tasks.report(self.memory)["available_cents"], 0)
+        self.assertEqual(cmd("report")["company"]["expenses_cents"], 0)
+        self.assertIn("company.exhausted", cmd("alerts")["alerts"])
+
     def test_concurrent_budget_and_no_replenishment_from_income(self):
         rows = [self.memory.propose("expense", {"vendor": str(i)}, 6000) for i in range(2)]
 
@@ -450,6 +477,20 @@ class MemoryContract:
             query("update approvals set expires_at=? where id=?", "2000-01-01", row["id"])
         with self.assertRaises(Refused):
             self.memory.claim(row["id"], {"publish"})
+
+    def test_ai_hold_survives_until_documented_reconciliation(self):
+        row = self.memory.propose("claude", {}, 200)
+        self.approve(row)
+        self.memory.claim(row["id"], {"claude"})
+        if self.memory.mode == "live":
+            with self.assertRaises(Refused):
+                self.memory.finish(row["id"], 0, "void-unverified")
+        self.assertEqual(finance.report(self.memory)["company"]["ai_held_cents"], 200)
+        actor = "telegram:42" if self.memory.mode == "live" else "simulation"
+        self.memory.finish(row["id"], 130, "synthetic-usage", actor=actor)
+        report = finance.report(self.memory)
+        self.assertEqual(report["company"]["ai_cents"], 130)
+        self.assertEqual(report["budget"]["available_cents"], 9870)
 
     def test_api_attempts_consume_quota_and_keep_reservation(self):
         for _ in range(3):

@@ -21,8 +21,9 @@ El objetivo comercial es lograr ventas reales y medir el margen conciliado con u
 | 15. Inteligencia comercial | [Research avanzado](intelligence.md). Comparación de mercados, cambios de precio, segmentos, alertas, evidencia reutilizable y tres fichas públicas. |
 | 16. Studio avanzado | [Fabricación modular y mantenimiento](studio.md). Variantes, licencias, incidencias, entrega privada y nueva auditoría de un único producto. |
 | 17. Review avanzado | [Auditoría independiente](review.md) de entregas, fuentes, escenarios, campañas, posventa y equipos. Vetos obligatorios, pruebas de independencia y calibración condicionada a cobros reales. |
+| 18. Finance avanzado | [Control económico](reconciliation.md) con conciliación, reservas, límites de equipo, rentabilidad atribuida, escenarios, desviaciones e informes consolidados. Validar sin operaciones reales. |
 
-## Operación supervisada tras la fase 17
+## Operación supervisada tras la fase 18
 
 1. Mantener el servicio existente y confirmar versión, ejecución, salud y copias. La restauración sintética se probó. Falta acreditar la disponibilidad de una copia de producción.
 2. Conciliar las reservas históricas y facturas de infraestructura antes de tomar decisiones de inversión. No deducir saldo ni rentabilidad de la ausencia de asientos.

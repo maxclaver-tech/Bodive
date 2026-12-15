@@ -87,6 +87,13 @@ def notice(q, reports, decisions, budget):
     if not enabled(q):
         return None
     lines = []
+    alerts = budget.get("alerts", [])
+    previous = q("select detail from events where name='finance_notice' order by created_at desc,id desc limit 1").fetchone()
+    if alerts != (json.loads(previous["detail"])["alerts"] if previous else []):
+        key = review._digest([alerts, previous["detail"] if previous else None, now().isoformat()])
+        review._save(q, "finance_notice", key, dict(alerts=alerts))
+        if alerts:
+            lines.append("Finance · " + ", ".join(alerts) + " · /finance limits")
     for report in reports:
         cash = report["cash_cents"]
         if report["decisions"] or report.get("exchanges") or any(cash.values()):
@@ -101,5 +108,5 @@ def notice(q, reports, decisions, budget):
             lines.append(item["result"])
     if not lines:
         return None
-    return (f"BODIVE · Director · disponible {budget['available_cents']/100:.2f} EUR\n"
+    return (f"BODIVE · Director · margen presupuestario {budget['available_cents']/100:.2f} EUR\n"
             + "\n".join(lines[:8]) + "\n/company pending · /company cases · /company memory")
