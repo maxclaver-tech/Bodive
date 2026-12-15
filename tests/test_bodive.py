@@ -264,6 +264,14 @@ class MemoryContract:
         view = campaigns.command(self.memory, "show " + one["id"], actor)
         self.assertEqual(view["audience"], "Tutors")
         self.assertIn("Markdown", view["copy"])
+        brief = campaigns.command(self.memory, "brief "+job["id"], actor)
+        self.assertEqual(brief["hypothetical_price"]["position"], "within")
+        self.assertFalse(brief["launch"]["authorization"])
+        with ThreadPoolExecutor(2) as pool:
+            journals = list(pool.map(lambda _: campaigns.command(self.memory, "experiment "+one["id"], actor), range(2)))
+        self.assertEqual(journals[0], journals[1])
+        self.assertIsNone(journals[0]["funnel"])
+        self.assertEqual(campaigns.command(self.memory, "history "+one["id"], actor)["total"], 1)
         self.assertIsNone(view["metrics"])
         self.assertEqual(self.memory.report()["committed_cents"], 0)
 

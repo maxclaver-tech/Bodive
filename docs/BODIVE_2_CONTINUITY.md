@@ -2,7 +2,13 @@
 
 Empieza por [estado](BODIVE_2_STATUS.md) y [hoja de ruta](BODIVE_2_ROADMAP.md).
 
-## Fase 18 · Finance
+## Fase 19 · Marketing
+
+Verificar CI del commit integrado, revisión activa de Render, comprobación automática y señal 19 de `company_cycle` en Supabase. Sin migraciones. Ver [operación y umbrales](marketing.md). Empezar por `/marketing eligible` y `/marketing list`. Si no hay versión aprobada, mantener el bloqueo y buscar evidencia comercial con Research. La v2 privada de fase 17 permanece rechazada. No importar la simulación ni usar la ficha histórica como sustituto.
+
+Para una versión elegible, consultar `/marketing brief TAREA_REVIEW`. Contrastar el canal propio gratuito, ficha y UTM antes de pedir autorización. Revisar `/marketing experiment ID`, `/marketing history ID`, `/company inbox studio` y Finance tras los cortes y las devoluciones. Calibrar solo con resultados reales. No contactar a compradores ni publicar automáticamente.
+
+## Historial de fase 18 · Finance
 
 Consultar [métricas, hipótesis y límites](reconciliation.md) y [operación](#operar-finance). Verificar CI de main, commit activo en Render y señal 18 de `company_cycle` en Supabase. Conservar el circuito existente de autorizaciones. No se han definido nuevos límites departamentales ni una reserva protegida en producción. Ninguna migración.
 

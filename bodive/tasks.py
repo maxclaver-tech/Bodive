@@ -94,8 +94,8 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
             "dependencies": sorted(set(dependencies)), "approval": approval}
     if binding is not None:
         spec["binding"] = binding
-    elif identifier.startswith(("gaming-", "trade-", "studio-", "review-studio-", "audit-trading-", "audit-gaming-")):
-        raise Refused("Identificador reservado a Gaming, Trading, Studio o Review")
+    elif identifier.startswith(("conversion-", "gaming-", "trade-", "studio-", "review-studio-", "audit-trading-", "audit-gaming-")):
+        raise Refused("Identificador reservado a Marketing, Gaming, Trading, Studio o Review")
     with memory.transaction() as query:
         memory.require_running(query)
         jobs = local_queue._jobs(query)

@@ -117,12 +117,17 @@ def compare(rows):
     pairs = []
     for i, left in enumerate(eligible):
         for right in eligible[i+1:]:
-            if left["listing"] != right["listing"] or left["audience"] != right["audience"]:
+            if (left["listing"] != right["listing"] or left["audience"] != right["audience"]
+                    or left.get("days") != right.get("days")):
                 continue
             axes = [k for k in ("channel", "strategy") if left[k] != right[k]]
             if len(axes) != 1:
                 continue
             delta = left["metrics"]["retained_conversion"] - right["metrics"]["retained_conversion"]
-            pairs.append(dict(left=left["id"], right=right["id"], axis=axes[0],
-                              difference_pp=round(100*delta, 3)))
+            pair = dict(left=left["id"], right=right["id"], axis=axes[0], difference_pp=round(100*delta, 3))
+            if "attribution" in left and "attribution" in right:
+                def per_click(r):
+                    return (r["attribution"]["net_eur_cents"] or 0) / r["metrics"]["clicks"]
+                pair["net_cents_per_click_delta"] = round(per_click(left)-per_click(right), 3)
+            pairs.append(pair)
     return dict(campaigns=rows, comparisons=pairs, interpretation="Descriptivo. Sin inferencia causal.")
