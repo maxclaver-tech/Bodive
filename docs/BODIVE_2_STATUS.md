@@ -1,4 +1,13 @@
-# BODIVE | Fase 17 · Review avanzado
+# BODIVE | Fase 18 · Finance avanzado
+
+15 de diciembre de 2026. Base [PR #54](https://github.com/maxclaver-tech/Bodive/pull/54), commit `e9e66eb`. [Guía financiera](reconciliation.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
+
+- Finance reutiliza el libro y los eventos para conciliar cobros y devoluciones, medir resultados por producto, equipo, línea y canal, seguir costes, reservas e inventario, y calcular flujos mensuales, escenarios, ROI y equilibrio. Límites opcionales por departamento y reserva protegida dentro del máximo acumulado de 100 EUR. Sin cambios de permisos, migraciones, pagos ni inversión automática.
+- En la consulta previa al despliegue había cinco operaciones de IA pendientes de justificar por un máximo conjunto de 10,18 EUR. Quedan 89,82 EUR de margen presupuestario. No constaban asientos ni liquidaciones. Saldo bancario y coste histórico total desconocidos. Sin cambios en las reservas de producción.
+- Piloto exclusivamente simulado. De 24 EUR brutos se restaron 2,60 EUR de comisiones, 0,40 EUR de otras deducciones, 12 EUR devueltos y 4 EUR de gastos. Resultado de caja de 5 EUR y excedente tras reservas de 0 EUR. Pendientes excluidos de 12 EUR y 50 USD. Sin propuesta ejecutable.
+- 279 pruebas locales superadas y 23 pendientes del entorno CI con PostgreSQL y Chrome. Consultar el flujo del commit integrado. Las nuevas regresiones cubren concurrencia, integridad, atribución, liquidaciones, devolución en otro mes, previsión y recuperación de reservas.
+
+## Historial de fase 17 · Review avanzado
 
 15 de diciembre de 2026. Base [PR #53](https://github.com/maxclaver-tech/Bodive/pull/53), commit `5ff3f8f`. [Guía de Review](review.md) · [Continuidad](BODIVE_2_CONTINUITY.md) · [Hoja de ruta](BODIVE_2_ROADMAP.md).
 

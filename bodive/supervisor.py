@@ -27,6 +27,8 @@ def notify(memory, telegram, identifier):
     if payload.get("purpose") == "finance_cost":
         summary += (f"\n{payload['department']} · {payload['category']} · {payload['units']} unidades"
                     f"\nDosier · {payload['dossier_id'] or 'compartido'}\n{payload['instructions']}")
+        if payload.get("channel"):
+            summary += f"\nCanal · {payload['channel']}"
     if payload.get("purpose") == ORGANIC_PLACEMENT:
         summary += (f"\nUna publicación manual en {payload['placement']} · sin contacto ni gasto"
                     f"\n{payload['product']} v{payload['version']} · {payload['campaign']}"

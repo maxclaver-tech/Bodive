@@ -48,7 +48,7 @@ def _save(memory, query, task):
 
 
 def _approval(query, identifier):
-    row = query("select id,kind,status,blocked,expires_at,max_cents,digest,result "
+    row = query("select id,kind,status,blocked,expires_at,max_cents,digest,result,payload "
                 "from approvals where id=?", identifier).fetchone()
     if row is None:
         raise Refused("Autorización desconocida")
@@ -123,12 +123,20 @@ def add(memory, identifier, department, objective, priority, expected, dependenc
             row = _approval(query, approval)
             if row["status"] not in {"pending", "approved"} or row["blocked"] or row["expires_at"] <= timestamp:
                 raise Refused("Se requiere una propuesta vigente y sin consumir")
+            if row["max_cents"]:
+                payload = json.loads(row["payload"])
+                if payload.get("department") and payload["department"] != department:
+                    raise Refused("El departamento autorizado no coincide con la tarea")
             task.update(digest=row["digest"], operation=row["kind"], max_cents=row["max_cents"])
         if binding:
             from . import exchange
             task["dispatch"] = exchange.delegate(query, task)
         _save(memory, query, task)
         tasks[identifier] = task
+        if approval and row["max_cents"] and row["status"] == "approved":
+            # Recheck the new allocation while rollback can still remove the task.
+            from .finance_limits import enforce
+            enforce(memory, query, timestamp)
         return _view(query, tasks, task, timestamp)
 
 

@@ -1,4 +1,26 @@
-# Conciliación de Finance
+# Finance · Control económico y conciliación
+
+## Lectura del informe
+
+`/finance report`, `/budget` y `/director finance` resumen el mismo libro. En Telegram, consultar cada desglose por separado. La CLI de Finance ofrece el detalle en JSON. Los importes de caja son céntimos EUR. Los pendientes conservan moneda y unidades menores. El modo identifica el libro real o de simulación. `basis=forecast` marca las previsiones en cualquiera de ellos.
+
+- `/finance reconcile` contrasta el último corte de Gumroad ya almacenado con Finance sin acceder a la red. Distingue discrepancias, ventas observadas, asientos conciliados y anulaciones o devoluciones. Una lectura parcial, antigua o ausente no demuestra ausencia de ventas. Verificar el extracto y su fecha. La conciliación interna exige identidad de venta, comprobantes, desglose, recibo y asiento compatibles. No reutilizar referencias de cobro para gastos.
+- `/finance flow` muestra meses UTC con movimientos según su registro. El neto cobrado se obtiene restando al bruto liquidado comisiones, otras deducciones y devoluciones. Al restar los gastos pagados resulta el flujo neto. La devolución se descuenta en el mes de su registro. El acumulado comienza en cero y el saldo bancario sigue siendo desconocido. Las reservas reducen el excedente y el presupuesto sin convertirse en gastos.
+- `/finance product DOSIER`, `department DEPTO`, `line LÍNEA` y `channel CANAL` son vistas alternativas. Cada una cuadra por separado con el total. La ficha de Gaming prevalece sobre la clasificación de Research (`digital` o `resale`). Sin ficha se usa `unclassified`. Los costes comunes son `shared`. Las liquidaciones solo se atribuyen a `linkedin` o `website` con un cruce de Marketing por pedido, versión y ficha. El gasto necesita el canal explícito en la propuesta. El resto queda en `unattributed`. Los indicadores reflejan atribuciones registradas, sin repartir gastos comunes arbitrariamente.
+- Margen de caja sobre bruto liquidado. ROI de caja sobre gastos pagados atribuibles. Tasas de comisión sobre bruto y de devolución por número de liquidaciones. En puntos básicos, 100 equivalen al 1 %. Sin denominador, indicador indefinido. La valoración de existencias es el coste restante del lote. La compra se descuenta una sola vez. Un coste de Claude puede estar también en fabricación. No sumar etiquetas superpuestas.
+- `/finance alerts` identifica costes sin cobros, resultados negativos y devoluciones desde el 20 % por número, además de saldos pendientes, discrepancias y avisos presupuestarios. Investigar las señales antes de cancelar una línea. Una sola devolución puede activar la alerta con muestras pequeñas.
+
+## Límites dentro de los 100 EUR
+
+`/finance limits` muestra los importes reservados y el margen acumulado. `/finance limit DEPTO CÉNTIMOS CONFIRMO` fija un tope opcional para cada departamento o `shared`. `/finance reserve CÉNTIMOS CONFIRMO` fija el importe total protegido. Solo el propietario en el supervisor privado puede cambiarlos en producción. Se rechazan importes inferiores al consumo comprometido de un equipo o reservas incompatibles con el límite global. Los topes comparten un presupuesto único. Sin tope específico rige el global. Los cobros nunca lo reponen.
+
+El bloqueo transaccional incluye pagos, aprobaciones vigentes, operaciones tomadas incluso si caducan y la reserva protegida. Se comprueba también al vincular una tarea a una autorización ya aprobada. El supervisor con avisos habilitados informa de cambios de estado presupuestario al alcanzar el 80 %, agotar o superar un límite y al quedar importes por conciliar. Un gasto histórico documentado se registra incluso si activa la parada. Para IA tomada en producción se requiere `/reconcile` del propietario.
+
+## Previsión y reinversión
+
+`/finance forecast PRECIO UNIDADES COMISIÓN_PB FIJO UNITARIO` compara la mitad del volumen redondeada hacia abajo, el volumen indicado y el 150 % redondeado hacia arriba. El coste unitario excluye la comisión explícita, redondeada por venta al céntimo superior. El equilibrio redondea hacia arriba el cociente entre fijo y contribución unitaria positiva. Son hipótesis sin probabilidades ni asientos.
+
+`/finance reinvest DOSIER` exige aprobación vigente de la última versión de Studio. Limita la propuesta por cobros de esa versión, excedente del producto y de la empresa y margen presupuestario global y de Studio. Las operaciones tomadas sin conciliar, discrepancias de plataforma o parada bloquean la propuesta. No se crea autorización ni se ejecuta una inversión.
 
 ## Venta y liquidación
 

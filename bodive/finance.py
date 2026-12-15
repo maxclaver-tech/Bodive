@@ -2,9 +2,9 @@
 import json
 import re
 from collections import Counter, defaultdict
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
-from . import optimization, settlements, tasks
+from . import finance_insights as insights, finance_limits, optimization, settlements, tasks
 from .memory import BUDGET_CENTS, BoundMemory, Refused, now
 
 # Reserve at least the full documented context for eligible standard Messages models.
@@ -39,7 +39,8 @@ def _events(query, name):
 def _amounts():
     return dict(gross_cents=0, fees_cents=0, other_deductions_cents=0, refunds_cents=0,
                 expenses_cents=0, held_cents=0, manufacturing_cents=0, infrastructure_cents=0,
-                inventory_cents=0, payouts=0, pending_minor={})
+                inventory_cents=0, payouts=0, pending_minor={}, refund_count=0,
+                ai_cents=0, ai_held_cents=0, infrastructure_held_cents=0)
 
 
 def _close(bucket):
@@ -47,8 +48,9 @@ def _close(bucket):
     profit = net - bucket["expenses_cents"]
     gross = bucket["gross_cents"]
     bucket.update(net_receipts_cents=net, profit_cents=profit,
-                  margin_bps=(int((Decimal(profit * 10000) / gross).to_integral_value(rounding=ROUND_HALF_UP))
-                              if gross else None))
+                  margin_bps=insights.bps(profit, gross), fee_bps=insights.bps(bucket["fees_cents"], gross),
+                  roi_bps=insights.bps(profit, bucket["expenses_cents"]),
+                  refund_bps=insights.bps(bucket["refund_count"], bucket["payouts"]))
 
 
 def _position(approval, assignments):
@@ -72,9 +74,13 @@ def _inventory(query):
         if p.get("purpose") != "finance_cost" or p["category"] != "inventory":
             continue
         remaining = p["units"] - used[row["id"]]
+        if not 0 <= remaining <= p["units"] or p["units"] <= 0:
+            raise Refused("Unidades de inventario incompatibles con la compra")
         lots[row["id"]] = dict(dossier_id=p["dossier_id"], department=p["department"],
-                               remaining=remaining, units=p["units"],
+                               remaining=remaining, units=p["units"], channel=p.get("channel", "unattributed"),
                                value_cents=row["cents"] * remaining // p["units"])
+    if used.keys() - lots.keys():
+        raise Refused("Consumo sin lote conciliado")
     return lots
 
 
@@ -91,9 +97,13 @@ def use(memory, lot, units, proof, actor):
         return _inventory(query)[lot]
 
 
-def propose_cost(memory, dossier, department, category, cents, units, description, actor):
+def propose_cost(memory, dossier, department, category, cents, units, description, actor, channel=None):
+    if channel is not None:
+        from .organic import CHANNELS
+        if channel not in CHANNELS:
+            raise Refused("Canal de adquisición desconocido")
     settlements.operator(memory, actor)
-    if (department not in tasks.DEPARTMENTS or category not in {"manufacturing", "infrastructure",
+    if (department not in (*tasks.DEPARTMENTS, "director") or category not in {"manufacturing", "infrastructure", "ai",
             "inventory", "other"} or type(units) is not int or not 0 <= units <= 1_000_000
             or (category == "inventory") != (units > 0) or not description.strip()
             or len(description) > 400 or not description.isprintable()):
@@ -104,8 +114,11 @@ def propose_cost(memory, dossier, department, category, cents, units, descriptio
         memory.load(dossier)
     payload = dict(purpose="finance_cost", category=category, department=department, units=units,
                    dossier_id=None if dossier == "-" else dossier, instructions=description)
+    if channel:
+        payload["channel"] = channel
     row = memory.propose("expense", payload, cents)
-    return {k: row[k] for k in ("id", "status", "max_cents", "digest", "expires_at")}
+    return dict(mode=memory.mode, authorized=False,
+                **{k: row[k] for k in ("id", "status", "max_cents", "digest", "expires_at")})
 
 
 def review_cash(query, task):
@@ -126,20 +139,21 @@ def report(memory):
         at = now().isoformat()
         stopped = bool(query("select stopped from control where id=1").fetchone()["stopped"])
         products = defaultdict(_amounts)
-        departments = defaultdict(_amounts, {d: _amounts() for d in tasks.DEPARTMENTS})
+        departments = defaultdict(_amounts, {d: _amounts() for d in finance_limits.TEAMS})
+        lines, channels = defaultdict(_amounts), defaultdict(_amounts)
+        flow = insights.Flow()
+        paid, refunds, pending_sales, dates = settlements.reconcile(query, memory.mode)
+        business, attributed = insights.mapping(query, paid)
         company = _amounts()
         lots = _inventory(query)
-        def buckets(dossier, department):
-            return company, products[dossier], departments[department]
+
+        def buckets(dossier, department, channel="unattributed"):
+            business_line = "shared" if dossier == "shared" else business.get(dossier, "unclassified")
+            return company, products[dossier], departments[department], lines[business_line], channels[channel]
 
         assignments = {t["approval"]: t["department"] for t in tasks._tasks(query).values() if t["approval"]}
-        paid = {e["reference"]: e for e in _events(query, "finance_settled")}
-        refunds = {e["sale"]: e["cents"] for e in _events(query, "finance_refund")}
-        resolved = {e["sale"] for e in paid.values()} | {e["sale"] for e in _events(query, "finance_void")}
         pending = []
-        for sale in _events(query, "finance_pending"):
-            if sale["sale"] in resolved:
-                continue
+        for sale in pending_sales:
             pending.append({k: sale[k] for k in ("sale", "dossier_id", "department", "currency",
                                                   "amount_minor", "platform", "review_id")})
             for b in buckets(sale["dossier_id"], sale["department"]):
@@ -151,10 +165,17 @@ def report(memory):
         held = Counter()
         for row in approvals.values():
             if row["status"] == "claimed" or (row["status"] == "approved" and row["expires_at"] > at):
-                dossier, dept, _ = _position(row, assignments)
+                if not row["max_cents"]:
+                    continue
+                dossier, dept, category = _position(row, assignments)
                 held[row["status"]] += row["max_cents"]
-                for b in buckets(dossier, dept):
+                channel = json.loads(row["payload"]).get("channel", "unattributed")
+                for b in buckets(dossier, dept, channel):
                     b["held_cents"] += row["max_cents"]
+                    if row["kind"] == "claude" or category == "ai":
+                        b["ai_held_cents"] += row["max_cents"]
+                    if category == "infrastructure":
+                        b["infrastructure_held_cents"] += row["max_cents"]
         historical = 0
         for line in query("select * from ledger"):
             if line["kind"] == "income":
@@ -164,24 +185,40 @@ def report(memory):
                     continue
                 if line["cents"] != entry["net"]:
                     raise Refused("Discrepancia entre libro y liquidación")
-                for b in buckets(entry["dossier_id"], entry["department"]):
+                key = entry["sale"]
+                flow.post(dates["finance_settled", key], "inflows", entry["net"])
+                if key in refunds:
+                    flow.post(dates["finance_refund", key], "refunds", refunds[key])
+                for b in buckets(entry["dossier_id"], entry["department"], attributed.get(key, "unattributed")):
                     b["payouts"] += 1
+                    b["refund_count"] += int(key in refunds)
                     b["gross_cents"] += entry["gross"]
                     b["fees_cents"] += entry["fees"]
                     b["other_deductions_cents"] += entry["other"]
                     b["refunds_cents"] += refunds.get(entry["sale"], 0)
             else:
+                if not line["cents"]:
+                    continue
+                flow.post(line["created_at"], "expenses", line["cents"])
+                channel, ai = "unattributed", False
                 if line["approval_id"]:
-                    dossier, dept, category = _position(approvals[line["approval_id"]], assignments)
+                    approval = approvals.get(line["approval_id"])
+                    if not approval or approval["status"] != "done" or line["cents"] > approval["max_cents"]:
+                        raise Refused("Gasto sin autorización coincidente")
+                    dossier, dept, category = _position(approval, assignments)
+                    channel = json.loads(approval["payload"]).get("channel", "unattributed")
+                    ai = approval["kind"] == "claude" or category == "ai"
                 else:
                     dossier, dept, category = "shared", "shared", "infrastructure"
-                for b in buckets(dossier, dept):
+                for b in buckets(dossier, dept, channel):
                     b["expenses_cents"] += line["cents"]
+                    if ai:
+                        b["ai_cents"] += line["cents"]
                     if category in {"infrastructure", "manufacturing"}:
                         b[category+"_cents"] += line["cents"]
 
         for lot in lots.values():
-            for b in buckets(lot["dossier_id"], lot["department"]):
+            for b in buckets(lot["dossier_id"], lot["department"], lot.get("channel", "unattributed")):
                 b["inventory_cents"] += lot["value_cents"]
         # Downloads have no finite stock. Never multiply list prices by hypothetical copies.
         catalog = {}
@@ -190,19 +227,33 @@ def report(memory):
             if key not in catalog or v["version"] > catalog[key]["version"]:
                 catalog[key] = {k: v[k] for k in ("product_id", "version", "review_id")}
                 products.setdefault(key, _amounts())
-        for b in [company, *products.values(), *departments.values()]:
-            _close(b)
+        _close(company)
+        for group in (products, departments, lines, channels):
+            for b in group.values():
+                _close(b)
+            for metric in ("profit_cents", "expenses_cents", "held_cents", "gross_cents", "inventory_cents"):
+                if sum(b[metric] for b in group.values()) != company[metric]:
+                    raise Refused("Descuadre entre informe analítico y libro")
+        settings = finance_limits.policy(query)
         reserved = memory.reserved(query, at)
-        if (company["held_cents"] + company["expenses_cents"] != reserved
+        if (company["held_cents"] + company["expenses_cents"] + settings["protected_cents"] != reserved
                 or len(paid) != company["payouts"]):
             raise Refused("Descuadre contable. Revisa el libro antes de actuar")
-        return dict(mode=memory.mode, currency="EUR", as_of=at, stopped=stopped, company=company,
-                    budget=dict(limit_cents=BUDGET_CENTS, spent_cents=company["expenses_cents"],
-                                approved_cents=held["approved"], claimed_cents=held["claimed"],
-                                available_cents=BUDGET_CENTS-reserved),
-                    products=dict(products), departments=dict(departments), inventory=lots,
-                    pending_sales=pending,
+        budget = dict(limit_cents=BUDGET_CENTS, spent_cents=company["expenses_cents"],
+                      approved_cents=held["approved"], claimed_cents=held["claimed"],
+                      available_cents=BUDGET_CENTS-reserved)
+        finance_limits.analyze(settings, budget, departments)
+        surplus = company["profit_cents"] - company["held_cents"] - settings["protected_cents"]
+        data = dict(mode=memory.mode, basis="cash", currency="EUR", as_of=at, stopped=stopped,
+                    company=company, budget=budget, cash_flow=flow.close(company), bank_balance_cents=None,
+                    free_surplus_cents=max(0, surplus), platform=insights.platform(query),
+                    channels=dict(channels), lines=dict(lines), products=dict(products),
+                    departments=dict(departments), inventory=lots, pending_sales=pending,
                     digital_catalog=catalog, excluded_legacy_income_cents=historical)
+        data["platform"].update(matched_ledger_entries=company["payouts"], pending=len(pending),
+                                refunds=company["refund_count"], excluded_legacy_income_cents=historical)
+        data["alerts"] = insights.warnings(data)
+        return data
 
 
 def reinvest(memory, dossier):
@@ -214,15 +265,20 @@ def reinvest(memory, dossier):
         data = report(db)
         db.load(dossier)
         product = data["products"].get(dossier)
-        company = data["company"]
         catalog = data["digital_catalog"].get(dossier)
         reason = "Se requiere dictamen favorable vigente"
         ceiling = 0
         if catalog and product and review.current_approval(query, catalog["review_id"]):
-            ceiling = max(0, min(data["budget"]["available_cents"],
-                                 company["profit_cents"] - company["held_cents"],
+            version = review_cash(query, catalog["review_id"]) or {}
+            ceiling = max(0, min(version.get("net_receipts_cents", 0),
+                                 data["departments"]["studio"]["headroom_cents"],
+                                 data["free_surplus_cents"],
                                  product["profit_cents"] - product["held_cents"]))
             reason = "Límite orientativo sobre caja conciliada" if ceiling else "Sin excedente disponible"
+        if data["budget"]["claimed_cents"]:
+            ceiling, reason = 0, "Primero concilia los gastos tomados"
+        if data["platform"]["discrepancies"]:
+            ceiling, reason = 0, "Contrasta las discrepancias con la plataforma"
         if data["stopped"]:
             ceiling, reason = 0, "Parada activa"
         return dict(mode=memory.mode, status="proposal_only", dossier_id=dossier, ceiling_cents=ceiling,
@@ -231,11 +287,13 @@ def reinvest(memory, dossier):
 
 HELP = """Finance · Importes de caja en céntimos EUR.
 /finance report · pending · product DOSIER · department DEPTO · inventory · reinvest DOSIER
+/finance limits · flow · alerts · reconcile · channel CANAL · line LÍNEA
+/finance limit DEPTO CÉNTIMOS CONFIRMO · /finance reserve CÉNTIMOS CONFIRMO
 /finance forecast PRECIO UNIDADES COMISIÓN_PB FIJO UNITARIO
 /finance observe DOSIER VERSIÓN|- DEPTO PRODUCTO_GUMROAD VENTA
 /finance settle VENTA BRUTO COMISIÓN OTROS NETO LÍNEA JUSTIFICANTE [DIVISA ORIGINAL] CONFIRMO
 /finance refund VENTA DÉBITO JUSTIFICANTE CONFIRMO
-/finance propose DOSIER|- DEPTO CATEGORÍA MÁXIMO UNIDADES | concepto
+/finance propose DOSIER|- DEPTO CATEGORÍA MÁXIMO UNIDADES [CANAL] | concepto
 /finance cost AUTORIZACIÓN IMPORTE RECIBO CONFIRMO
 /finance use LOTE UNIDADES REFERENCIA CONFIRMO
 Solo registra hechos acreditados. No ejecuta pagos ni devoluciones."""
@@ -253,7 +311,11 @@ def command(memory, instruction, actor="simulation", http=None):
     if not args or args == ["help"]:
         return HELP
     action, *a = args
-    if action in {"report", "inventory", "pending", "product", "department"}:
+    if action in {"limits", "flow", "alerts", "reconcile"} and not a:
+        data = report(memory)
+        section = {"limits": "budget", "flow": "cash_flow", "alerts": "alerts", "reconcile": "platform"}[action]
+        return dict(mode=memory.mode, currency="EUR", basis="cash", **{section: data[section]})
+    if action in {"report", "inventory", "pending", "product", "department", "channel", "line"}:
         data = report(memory)
         if action == "report" and not a:
             return data
@@ -261,11 +323,11 @@ def command(memory, instruction, actor="simulation", http=None):
             return dict(mode=memory.mode, booked=False, sales=data["pending_sales"])
         if action == "inventory" and not a:
             return {k: data[k] for k in ("mode", "inventory", "digital_catalog")}
-        if action in {"product", "department"} and len(a) == 1:
+        if action in {"product", "department", "channel", "line"} and len(a) == 1:
             rows = data[action+"s"]
             if a[0] not in rows:
                 if action != "product":
-                    raise Refused("Departamento desconocido")
+                    raise Refused("Departamento, canal o línea sin registro")
                 memory.load(a[0])
                 rows[a[0]] = _amounts()
                 _close(rows[a[0]])
@@ -274,11 +336,15 @@ def command(memory, instruction, actor="simulation", http=None):
         return reinvest(memory, a[0])
     if action == "forecast" and len(a) == 5:
         price, units, fee_bps, fixed, unit = map(_number, a)
-        return dict(optimization.scenarios([price], units, fee_bps, fixed, unit),
-                    units=units, booked=False)
+        return dict(insights.forecast(price, units, fee_bps, fixed, unit), mode=memory.mode)
     settlements.operator(memory, actor)
-    if action == "propose" and len(a) == 5:
-        return propose_cost(memory, *a[:3], _number(a[3]), _number(a[4]), description.strip(), actor)
+    if action == "reserve" and len(a) == 2 and a[-1] == "CONFIRMO":
+        return finance_limits.configure(memory, "reserve", _number(a[0]), actor)
+    if action == "limit" and len(a) == 3 and a[-1] == "CONFIRMO" and a[0] in finance_limits.TEAMS:
+        return finance_limits.configure(memory, a[0], _number(a[1]), actor)
+    if action == "propose" and len(a) in (5, 6):
+        return propose_cost(memory, *a[:3], _number(a[3]), _number(a[4]), description.strip(), actor,
+                            a[5] if len(a) == 6 else None)
     if action == "observe" and len(a) == 5:
         return settlements.observe(memory, *a, actor=actor, http=http)
     if action == "sample" and len(a) == 7 and memory.mode == "simulation":
@@ -303,20 +369,32 @@ def summary(data):
     b, cash = data["budget"], data["company"]
     mode = "SIMULACIÓN" if data["mode"] == "simulation" else "LIBRO REAL"
     lines = ["BODIVE Finance · " + mode]
-    for label, amount in (("Ingresos netos cobrados", cash["net_receipts_cents"]),
+    for label, amount in (("Bruto liquidado", cash["gross_cents"]),
+                          ("Ingresos netos cobrados", cash["net_receipts_cents"]),
+                          ("Otras deducciones", cash["other_deductions_cents"]),
                           ("Comisiones retenidas", cash["fees_cents"]),
                           ("Devoluciones", cash["refunds_cents"]),
                           ("Gastos pagados", b["spent_cents"]),
                           ("Resultado de caja", cash["profit_cents"]),
                           ("Reservas aprobadas", b["approved_cents"]),
                           ("Pendientes de conciliar", b["claimed_cents"]),
-                          ("Disponible del límite de 100 EUR", b["available_cents"]),
+                          ("Reserva protegida", b["protected_cents"]),
+                          ("Margen del presupuesto de 100 EUR", b["available_cents"]),
+                          ("Excedente de caja tras reservas", data["free_surplus_cents"]),
+                          ("Infraestructura pagada", cash["infrastructure_cents"]),
+                          ("IA pagada", cash["ai_cents"]), ("IA reservada", cash["ai_held_cents"]),
                           ("Inventario al coste", cash["inventory_cents"]),
                           ("Ingresos históricos sin validar, excluidos", data["excluded_legacy_income_cents"])):
         lines.append(f"{label} · {Decimal(amount)/100:.2f} EUR")
     lines.append("Pendiente bruto en unidades menores · " + str(cash["pending_minor"] or "ninguno"))
     lines.append("Resultado por departamento en EUR")
     lines.extend(f"{d} · {Decimal(row['profit_cents'])/100:.2f}" for d, row in data["departments"].items())
+    lines.append("Saldo bancario desconocido · importes de caja según justificantes")
+    lines.append("Ventas Gumroad · " + data["platform"]["status"] + " · /finance reconcile")
+    lines.append("Alertas · " + (", ".join(data["alerts"][:5]) or "ninguna"))
+    for label, group in (("Canal", "channels"), ("Línea", "lines")):
+        lines.extend(f"{label} {key} · {Decimal(row['profit_cents'])/100:.2f} EUR"
+                     for key, row in data[group].items())
     lines.append("Consulta /finance product DOSIER y /finance department DEPTO")
     return "\n".join(lines)
 

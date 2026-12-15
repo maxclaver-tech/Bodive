@@ -225,6 +225,8 @@ def overview(db, q, cash, projects, jobs, day, usage, limit):
             improvements.append(name+" · comprobar dependencias, cartera y permisos")
     if cash["stopped"]:
         improvements.insert(0, "Parada activa · revisar la causa antes de reanudar")
+    if cash["budget"]["alerts"]:
+        improvements.append("Finance · " + ", ".join(cash["budget"]["alerts"]) + " · /finance limits")
     if cash["company"]["held_cents"] or cash["pending_sales"]:
         improvements.append("Finance · contrastar justificantes y cobros en /finance report")
     if pending:

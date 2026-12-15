@@ -32,6 +32,10 @@ def _read(query, name, key):
 
 
 def _write(query, name, key, data):
+    if name == "finance_proof" and query(
+            "select 1 from ledger where kind='expense' and reference in (?,?,?)",
+            key, "hosting:"+key, "claude:"+key).fetchone():
+        raise Refused("El justificante ya identifica un gasto")
     if not query("insert into events values (?, ?, ?, ?) on conflict (id) do nothing",
                  name+"-"+key, now().isoformat(), name, canonical(data)).rowcount:
         raise Refused("Referencia ya conciliada")
@@ -155,3 +159,51 @@ def refund(memory, sale, cents, proof, *, actor, http=None):
                     dossier_id=_read(query, "finance_pending", key)["dossier_id"])
         _write(query, "finance_refund" if paid else "finance_void", key, data)
         return dict(data, status="refunded" if paid else "void", moved_money=False)
+
+
+def reconcile(q, mode):
+    """Match immutable observations, settlement proof and receipt before using ledger entries."""
+    events = ("finance_pending", "finance_settled", "finance_void", "finance_refund",
+              "finance_proof", "product_receipt")
+    marks = ",".join("?" for _ in events)
+    records = {name: {} for name in events}
+    dates = {}
+    for row in q(f"select id,created_at,name,detail from events where name in ({marks}) order by created_at,id",
+                 *events):
+        name = row["name"]
+        data = json.loads(row["detail"])
+        key = data["reference"] if name == "product_receipt" else row["id"].removeprefix(name+"-")
+        if (key in records[name]
+                or (name in {"finance_settled", "finance_refund", "finance_void"} and data.get("mode") != mode)
+                or (name not in ("product_receipt", "finance_proof") and data.get("sale") != key)):
+            raise Refused("Finance detectó una referencia duplicada, incompatible o de otro modo")
+        records[name][key] = data
+        dates[name, key] = row["created_at"]
+    pending, settled, voids, refunds, proofs, receipts = (records[k] for k in events)
+    if (settled.keys() & voids.keys() or not (settled.keys() | voids.keys()) <= pending.keys()
+            or not refunds.keys() <= settled.keys()):
+        raise Refused("Venta pendiente ausente, anulada o con devolución huérfana")
+    paid = {}
+    for sale, row in settled.items():
+        ref = row["reference"]
+        bank = ref.removeprefix("sale:")
+        receipt = receipts.get(ref, {})
+        if (not ref.startswith("sale:") or ref in paid or row["statement"] == bank
+                or any(row.get(k) != v for k, v in pending[sale].items())
+                or any(proofs.get(k, {}).get("sale") != sale for k in (row["statement"], bank))
+                or any(receipt.get(k) != row[k] for k in ("dossier_id", "gross", "net"))
+                or any(type(row[k]) is not int or row[k] < 0 for k in ("net", "gross", "fees", "other"))
+                or not row["gross"] or row["gross"] != row["net"]+row["fees"]+row["other"]
+                or receipt.get("deductions") != row["fees"]+row["other"]
+                or (row["currency"] == "EUR" and row["amount_minor"] != row["gross"])):
+            raise Refused("Liquidación, venta y justificantes no coinciden")
+        paid[ref] = row
+    for sale, row in {**refunds, **voids}.items():
+        upper = settled[sale]["gross"] if sale in refunds else 0
+        if (proofs.get(row["proof"], {}).get("sale") != sale
+                or row["dossier_id"] != pending[sale]["dossier_id"]
+                or type(row["cents"]) is not int
+                or not int(sale in refunds) <= row["cents"] <= upper):
+            raise Refused("Devolución o anulación sin respaldo")
+    return (paid, {sale: row["cents"] for sale, row in refunds.items()},
+            [v for k, v in pending.items() if k not in settled and k not in voids], dates)
