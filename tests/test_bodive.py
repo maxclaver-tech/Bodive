@@ -224,6 +224,9 @@ class MemoryContract:
             for command in (f"enter {row['id']} {job['claim_id']}", f"sell {row['id']} 1100 9"):
                 self.assertEqual(sum(bool(x) for x in pool.map(attempt, [command]*2)), 1)
         self.assertEqual(attempt("results")["net_cents"], 310)
+        self.assertEqual(attempt("portfolio")["remaining_cents"], 9350)
+        self.assertEqual(attempt("trace "+row["id"])["lot"]["quote_digest"], row["digest"])
+        self.assertFalse(attempt("analyze "+row["id"])["simulation_eligible"])
         self.assertEqual(self.memory.report()["committed_cents"], 0)
         with self.memory.transaction() as q:
             self.assertEqual(q("select count(*) as n from approvals").fetchone()["n"], 0)
